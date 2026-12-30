@@ -59,7 +59,6 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
         if(manual && screen!=null && !screen.isFinishing())Toast.makeText(screen,text,Toast.LENGTH_SHORT).show();
     }
     void refresh(MainActivity a,boolean manual){
-        if(Schools.portal(a)){if(manual)PortalActivity.open(a,false);return;}
         if(busy || !a.btnSync.isEnabled()){notice(manual,"正在同步课表");return;}
         Store db=new Store(a.getApplicationContext());
         List<WeekInfo> weeks=db.loadWeeks();
@@ -73,9 +72,10 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
         int ticket=++generation;
         setBusy(true);
         notice(manual,"正在刷新第"+week+"周");
+        int school=Schools.school(a);
         new Thread(()->{
             try{
-                LoginClient client=new LoginClient();
+                SchoolClient client=new SchoolClient(school);
                 client.login(user,password);
                 String html=client.fetchKbHtml(sjms,term,date);
                 ScheduleParser.KbResult page=ScheduleParser.parseKbHtml(html);

@@ -18,6 +18,7 @@
 
 
 # instance fields
+.field private final school:I
 .field final synthetic this$0:Lcom/hltz/classreminder/ScoreActivity;
 
 .field final synthetic val$acc:Ljava/lang/String;
@@ -27,7 +28,7 @@
 
 # direct methods
 .method constructor <init>(Lcom/hltz/classreminder/ScoreActivity;Ljava/lang/String;Ljava/lang/String;)V
-    .locals 0
+    .locals 1
     .annotation system Ldalvik/annotation/MethodParameters;
         accessFlags = {
             0x8010,
@@ -55,6 +56,9 @@
     iput-object p3, p0, Lcom/hltz/classreminder/ScoreActivity$1;->val$pwd:Ljava/lang/String;
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    invoke-static {p1}, Lcom/hltz/classreminder/Schools;->school(Landroid/content/Context;)I
+    move-result v0
+    iput v0, p0, Lcom/hltz/classreminder/ScoreActivity$1;->school:I
 
     return-void
 .end method
@@ -66,16 +70,17 @@
 
     .line 287
     :try_start_0
-    new-instance v0, Lcom/hltz/classreminder/LoginClient;
+    new-instance v0, Lcom/hltz/classreminder/SchoolClient;
 
-    invoke-direct {v0}, Lcom/hltz/classreminder/LoginClient;-><init>()V
+    iget v1, p0, Lcom/hltz/classreminder/ScoreActivity$1;->school:I
+    invoke-direct {v0, v1}, Lcom/hltz/classreminder/SchoolClient;-><init>(I)V
 
     .line 288
     iget-object v1, p0, Lcom/hltz/classreminder/ScoreActivity$1;->val$acc:Ljava/lang/String;
 
     iget-object v2, p0, Lcom/hltz/classreminder/ScoreActivity$1;->val$pwd:Ljava/lang/String;
 
-    invoke-virtual {v0, v1, v2}, Lcom/hltz/classreminder/LoginClient;->login(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    invoke-virtual {v0, v1, v2}, Lcom/hltz/classreminder/SchoolClient;->login(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     .line 289
     iget-object v1, p0, Lcom/hltz/classreminder/ScoreActivity$1;->this$0:Lcom/hltz/classreminder/ScoreActivity;
@@ -87,7 +92,7 @@
     .line 291
     const-string v1, ""
 
-    invoke-virtual {v0, v1}, Lcom/hltz/classreminder/LoginClient;->fetchScores(Ljava/lang/String;)Ljava/lang/String;
+    invoke-virtual {v0, v1}, Lcom/hltz/classreminder/SchoolClient;->fetchScores(Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v0
 

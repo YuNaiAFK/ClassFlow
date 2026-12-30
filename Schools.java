@@ -6,22 +6,18 @@ import android.widget.*;
 import android.view.*;
 import java.util.*;
 
-final class Schools {
+public final class Schools {
     static final String HSTC="hstc", ORIGINAL="hltz", LAN="campus122";
     static final String[] IDS={ORIGINAL,HSTC,LAN};
-    static final String LOCAL="http://10.10.0.122";
     static final String[] NAMES={"华立教务 · www.hltz.net","韩山师范学院 · jwgl.hstc.edu.cn","广州东华职业学院 · 10.10.0.122"};
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("class_reminder",0);}
     static int selected(SharedPreferences p){
         String id=p.getString("school",ORIGINAL);
         return LAN.equals(id)?2:HSTC.equals(id)?1:0;
     }
-    static boolean local(Context c){return selected(prefs(c))==2;}
-    static boolean portal(SharedPreferences p){return selected(p)!=0;}
-    static boolean portal(Context c){return portal(prefs(c));}
-    static String label(Context c){return local(c)?"广州东华职业学院":"韩师教务";}
+    public static int school(Context c){return selected(prefs(c));}
     static String owner(SharedPreferences p){
-        return portal(p)?p.getString("portalProfile",""):p.getString("account","");
+        return p.getBoolean("portalImported",false)?p.getString("portalProfile",""):p.getString("account","");
     }
     static void install(Shell ui,LinearLayout panel){
         MainActivity host=(MainActivity)ui.a;
@@ -50,29 +46,23 @@ final class Schools {
                 AccountPanel.begin(null);
                 WeekRefresh.fullSyncStarted();
                 SharedPreferences.Editor edit=p.edit().putString("school",IDS[index]);
-                if(portal)PortalActivity.clearSession();
-                if(index!=0)edit.putString("portalProfile",UUID.randomUUID().toString());
-                else edit.remove("portalProfile");
-                edit.remove("portalImported");
+                if(portal)clearWebSession();
+                edit.remove("portalProfile").remove("portalImported");
+                for(String key:new String[]{"lastSync","semesterStart","sjms","xnxq","weeks","courses","kb_rows","kb_remark"})edit.remove(key);
                 edit.remove("account").remove("password").remove("grades.v1").remove("authenticated").apply();
                 host.getIntent().putExtra("reopenAppearance",true);
                 host.recreate();
             }).setNegativeButton("取消",null).show();
         });
         if(!portal)return;
-        panel.getChildAt(panel.indexOfChild(host.btnSync)+1).setVisibility(View.GONE);
-        if(!active)host.btnSync.setVisibility(View.GONE);
-        host.btnSync.setText("打开"+label(host)+" · 同步课表");
-        host.btnSync.setOnClickListener(v->PortalActivity.open(host,false));
         TextView hint=new TextView(host);
         Shell.type(hint,14,ui.ink);
-        hint.setText("在学校网页中登录，打开学期课表或成绩表，再点下方的导入按钮。课表通不读取网页登录密码。暂不支持自动刷新和上课提醒。");
+        hint.setText(current==2?"请连接东华校园网。仅在校方支持安全的 HTTPS 登录时提交密码。":"请使用韩师教务账号登录。如学校要求额外验证，应用会停止同步。");
         hint.setPadding(ui.dp(6),ui.dp(12),ui.dp(6),ui.dp(8));
         panel.addView(hint,2);
-        Button enter=new Button(host);ui.style(enter);
-        enter.setText("登录"+label(host));
-        enter.setOnClickListener(v->PortalActivity.open(host,false));
-        panel.addView(enter,3,new LinearLayout.LayoutParams(-1,ui.dp(48)));
-        if(active)enter.setVisibility(View.GONE);
+    }
+    static void clearWebSession(){
+        android.webkit.CookieManager.getInstance().removeAllCookies(null);
+        android.webkit.WebStorage.getInstance().deleteAllData();
     }
 }

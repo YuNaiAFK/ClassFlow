@@ -21,6 +21,7 @@ class Store {
     native void saveCourses(List<Course> courses);
 }
 class LoginClient {
+    native String fetchMainNew(); native String fetchScores(String term);
     native String login(String account,String password);
     native String fetchKbHtml(String sjms,String term,String date);
 }

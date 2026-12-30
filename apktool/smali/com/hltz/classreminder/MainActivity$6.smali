@@ -18,6 +18,7 @@
 
 
 # instance fields
+.field private final school:I
 .field final synthetic this$0:Lcom/hltz/classreminder/MainActivity;
 
 .field final synthetic val$acc:Ljava/lang/String;
@@ -29,7 +30,7 @@
 
 # direct methods
 .method constructor <init>(Lcom/hltz/classreminder/MainActivity;Ljava/lang/String;Ljava/lang/String;I)V
-    .locals 0
+    .locals 1
     .annotation system Ldalvik/annotation/MethodParameters;
         accessFlags = {
             0x8010,
@@ -61,6 +62,9 @@
     iput p4, p0, Lcom/hltz/classreminder/MainActivity$6;->val$advance:I
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    invoke-static {p1}, Lcom/hltz/classreminder/Schools;->school(Landroid/content/Context;)I
+    move-result v0
+    iput v0, p0, Lcom/hltz/classreminder/MainActivity$6;->school:I
     invoke-static {p0}, Lcom/hltz/classreminder/AccountPanel;->begin(Ljava/lang/Object;)V
 
     return-void
@@ -73,16 +77,17 @@
 
     .line 1067
     :try_start_0
-    new-instance v0, Lcom/hltz/classreminder/LoginClient;
+    new-instance v0, Lcom/hltz/classreminder/SchoolClient;
 
-    invoke-direct {v0}, Lcom/hltz/classreminder/LoginClient;-><init>()V
+    iget v1, p0, Lcom/hltz/classreminder/MainActivity$6;->school:I
+    invoke-direct {v0, v1}, Lcom/hltz/classreminder/SchoolClient;-><init>(I)V
 
     .line 1068
     iget-object v1, p0, Lcom/hltz/classreminder/MainActivity$6;->val$acc:Ljava/lang/String;
 
     iget-object v2, p0, Lcom/hltz/classreminder/MainActivity$6;->val$pwd:Ljava/lang/String;
 
-    invoke-virtual {v0, v1, v2}, Lcom/hltz/classreminder/LoginClient;->login(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    invoke-virtual {v0, v1, v2}, Lcom/hltz/classreminder/SchoolClient;->login(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     .line 1069
     iget-object v1, p0, Lcom/hltz/classreminder/MainActivity$6;->this$0:Lcom/hltz/classreminder/MainActivity;
@@ -92,7 +97,7 @@
     invoke-static {v1, v2}, Lcom/hltz/classreminder/MainActivity;->access$900(Lcom/hltz/classreminder/MainActivity;Ljava/lang/String;)V
 
     .line 1071
-    invoke-virtual {v0}, Lcom/hltz/classreminder/LoginClient;->fetchMainNew()Ljava/lang/String;
+    invoke-virtual {v0}, Lcom/hltz/classreminder/SchoolClient;->fetchMainNew()Ljava/lang/String;
 
     move-result-object v1
 
@@ -143,7 +148,7 @@
     .line 1081
     const-string v1, "all"
 
-    invoke-virtual {v0, v6, v7, v1}, Lcom/hltz/classreminder/LoginClient;->fetchKbHtml(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    invoke-virtual {v0, v6, v7, v1}, Lcom/hltz/classreminder/SchoolClient;->fetchKbHtml(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v1
 
@@ -261,7 +266,7 @@
     :try_start_1
     iget-object v3, v3, Lcom/hltz/classreminder/WeekInfo;->date:Ljava/lang/String;
 
-    invoke-virtual {v0, v6, v7, v3}, Lcom/hltz/classreminder/LoginClient;->fetchKbHtml(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    invoke-virtual {v0, v6, v7, v3}, Lcom/hltz/classreminder/SchoolClient;->fetchKbHtml(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v3
 
