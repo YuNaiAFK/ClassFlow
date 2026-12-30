@@ -10,7 +10,9 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public final class SchoolClient {
     private final int school;
     private final LoginClient original;
+    static final String DONGHUA="http://10.10.0.122/jsxsd";
     private final URL entry;
+    private URL secureHome;
     private final CookieManager cookies=new CookieManager(null,CookiePolicy.ACCEPT_ORIGINAL_SERVER);
     private String base;
     private URL page;
@@ -21,7 +23,7 @@ public final class SchoolClient {
             switch(school){
                 case 0:entry=null;break;
                 case 1:entry=new URL("https://jwgl.hstc.edu.cn/");break;
-                case 2:entry=new URL("https://jwc.gzdhxy.com/");break;
+                case 2:entry=new URL(DONGHUA);break;
                 default:throw new IllegalArgumentException("未知学校");
             }
         }catch(MalformedURLException e){throw new AssertionError(e);}
@@ -48,9 +50,41 @@ public final class SchoolClient {
         }
         throw new IOException("学校登录表单不兼容，未提交账号密码");
     }
+    static URL campusRedirect(URL from,String location)throws IOException{
+        URL next=new URL(from,location);
+        if("https".equals(next.getProtocol())){
+            URL allowed=new URL("jwc.gzdhxy.com".equalsIgnoreCase(next.getHost())
+                ?"https://jwc.gzdhxy.com/":"https://10.10.0.122/");
+            check(allowed,next);
+            return next;
+        }
+        if(!"http".equals(next.getProtocol()) || !"10.10.0.122".equals(next.getAuthority())
+            || !next.getPath().startsWith("/jsxsd/"))
+            throw new IOException("东华教务跳转地址异常，未提交密码");
+        return next;
+    }
+    // Public landing page only. Never use HTTP responses as login forms.
+    private URL campusLogin()throws IOException{
+        URL url=entry;
+        for(int hop=0;hop<5;hop++){
+            HttpURLConnection c=(HttpURLConnection)url.openConnection();
+            try{
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(8000);c.setReadTimeout(10000);c.setUseCaches(false);
+                int code=c.getResponseCode();
+                String location=c.getHeaderField("Location");
+                if(code==200)throw new IOException("东华入口未跳转到 HTTPS 登录页，未提交密码");
+                if(code<300 || code>=400 || location==null)
+                    throw new IOException("东华教务返回 HTTP "+code+"，请确认已连接校园网");
+                url=campusRedirect(url,location);
+                if("https".equals(url.getProtocol()))return url;
+            }finally{c.disconnect();}
+        }
+        throw new IOException("东华入口多次跳转，未提交密码");
+    }
     private String request(URL url,String body,URL ref)throws IOException{
         for(int hop=0;hop<6;hop++){
-            check(entry,url);
+            check(secureHome,url);
             HttpURLConnection c=(HttpURLConnection)url.openConnection();
             try{
                 c.setInstanceFollowRedirects(false);
@@ -89,11 +123,14 @@ public final class SchoolClient {
     public String login(String user,String password)throws IOException{
         if(original!=null)return original.login(user,password);
         String html;
-        try{html=request(entry,null,null);}
-        catch(javax.net.ssl.SSLException | ConnectException | SocketTimeoutException e){
-            throw new IOException(school==2?"无法安全连接东华教务（jwc.gzdhxy.com），未提交密码":"无法安全连接韩师教务，未提交密码");
+        try{
+            secureHome=school==2?campusLogin():entry;
+            html=request(secureHome,null,null);
         }
-        base=loginBase(entry,page,html);
+        catch(javax.net.ssl.SSLException | ConnectException | SocketTimeoutException e){
+            throw new IOException(school==2?"无法连接东华教务，请检查校园网和安全连接。未提交密码":"无法安全连接韩师教务，未提交密码");
+        }
+        base=loginBase(secureHome,page,html);
         String encoded=android.util.Base64.encodeToString(user.getBytes(UTF_8),2)+"%%%"+
             android.util.Base64.encodeToString(password.getBytes(UTF_8),2);
         String response=request(new URL(base+"/xk/LoginToXk"),

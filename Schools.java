@@ -9,7 +9,7 @@ import java.util.*;
 public final class Schools {
     static final String HSTC="hstc", ORIGINAL="hltz", LAN="campus122";
     static final String[] IDS={ORIGINAL,HSTC,LAN};
-    static final String[] NAMES={"华立教务 · www.hltz.net","韩山师范学院 · jwgl.hstc.edu.cn","广州东华职业学院 · jwc.gzdhxy.com"};
+    static final String[] NAMES={"华立教务 · www.hltz.net","韩山师范学院 · jwgl.hstc.edu.cn","广州东华职业学院 · 10.10.0.122"};
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("class_reminder",0);}
     static int selected(SharedPreferences p){
         String id=p.getString("school",ORIGINAL);
@@ -57,7 +57,7 @@ public final class Schools {
         if(!portal)return;
         TextView hint=new TextView(host);
         Shell.type(hint,14,ui.ink);
-        hint.setText(current==2?"请使用东华教务账号登录。仅通过 HTTPS 提交密码。":"请使用韩师教务账号登录。如学校要求额外验证，应用会停止同步。");
+        hint.setText(current==2?"请先连接东华校园网。仅在教务入口跳转至 HTTPS 登录页后提交密码。":"请使用韩师教务账号登录。如学校要求额外验证，应用会停止同步。");
         hint.setPadding(ui.dp(6),ui.dp(12),ui.dp(6),ui.dp(8));
         panel.addView(hint,2);
     }
