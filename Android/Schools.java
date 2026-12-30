@@ -23,18 +23,23 @@ public final class Schools {
         if(!CampusClient.isWeb(school))return;
         new Thread(()->{
             try{
-                WebResult result=HualiWeb.login(filter==null?"all":"grades",school);
-                List<Score> scores=filter==null?null:ScoreParser.parse(result.html);
-                ScheduleParser.KbResult kb=filter==null?ScheduleParser.parseKbHtml(result.html):null;
-                List<WeekInfo> weeks=filter==null?ScheduleParser.extractWeeks(result.main):null;
+                WebResult result=HualiWeb.login("all",school);
+                boolean schedule=!result.main.isEmpty();
+                ScheduleParser.KbResult kb=schedule?ScheduleParser.parseKbHtml(result.html):null;
+                List<WeekInfo> weeks=schedule?ScheduleParser.extractWeeks(result.main):null;
+                String snapshot=result.grades.isEmpty()?null:new ScoreSnapshot(System.currentTimeMillis(),result.grades).encode("web:"+IDS[school]);
                 host.runOnUiThread(()->{
                     if(host.isFinishing()||host.isDestroyed()||school!=school(host))return;
-                    if(filter!=null){filter.received(owner(prefs(host)),scores);return;}
-                    Store db=new Store(host);
-                    db.saveWeeks(weeks);db.setSemesterStart(weeks.get(0).date);
-                    db.setXnxq(ScheduleParser.extractXnxq(result.main));
-                    db.saveKbMeta(kb.rows,kb.remark);db.saveCourses(kb.courses);
-                    db.setLastSync(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.CHINA).format(new Date()));
+                    if(snapshot!=null)prefs(host).edit().putString("grades.v1",snapshot).apply();
+                    if(schedule){
+                        Store db=new Store(host);
+                        db.saveWeeks(weeks);db.setSemesterStart(weeks.get(0).date);
+                        db.setXnxq(ScheduleParser.extractXnxq(result.main));
+                        db.saveKbMeta(kb.rows,kb.remark);db.saveCourses(kb.courses);
+                        db.setLastSync(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.CHINA).format(new Date()));
+                    }
+                    Toast.makeText(host,result.summary(),Toast.LENGTH_LONG).show();
+                    host.getIntent().putExtra("showImportedGrades",filter!=null||!schedule);
                     host.recreate();
                 });
             }catch(Exception failure){
@@ -45,7 +50,7 @@ public final class Schools {
         },"webvpn-sync").start();
     }
     static Button webButton(Shell ui){
-        Button b=new Button(ui.a);ui.style(b);b.setText("网页登录并同步课表");
+        Button b=new Button(ui.a);ui.style(b);b.setText("登录并同步课表和成绩");
         b.setOnClickListener(v->openWeb(ui.a));return b;
     }
     static String owner(SharedPreferences p){

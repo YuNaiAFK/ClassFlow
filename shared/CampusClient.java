@@ -51,7 +51,7 @@ public class CampusClient {
     private final int school;
     private final java.util.function.Function<byte[],String> encode;
     public static final int NEPU=3, HFZY=4;
-    public static final String WEBVPN="https://webvpn.nepu.edu.cn/";
+    public static final String WEBVPN="https://jwgl.webvpn.nepu.edu.cn/";
     public static boolean isWeb(int school){return school==NEPU||school==HFZY;}
     public static String portal(int school){
         switch(school){
@@ -60,7 +60,7 @@ public class CampusClient {
             default:throw new IllegalArgumentException("该学校未配置 WebVPN");
         }
     }
-    public static final String WEBVPN_HINT="请在内置网页完成认证。若未自动进入教务系统，请点开校方的教务入口。";
+    public static final String WEBVPN_HINT="请先登录 WebVPN，再登录教务系统。若未跳转，请点开教务入口。完成后自动同步课表和成绩。";
     private static final String HUALI="https://www.hltz.net/hlzy_jsxsd";
     static final String DONGHUA="http://10.10.0.122/jsxsd";
     private final URL entry;

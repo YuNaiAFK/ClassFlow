@@ -16,9 +16,8 @@ final class DesktopWeb {
         String task=grades?"grades":"all";
         return receive(start(task),task);
     }
-    static WebResult portal(int school,boolean grades)throws IOException{
-        String task=grades?"grades":"all";
-        return receive(start(school+":"+task),task);
+    static WebResult portal(int school)throws IOException{
+        return receive(start(school+":all"),"both");
     }
     private static WebResult receive(Process p,String task)throws IOException{
         try(BufferedReader in=p.inputReader(StandardCharsets.UTF_8)){

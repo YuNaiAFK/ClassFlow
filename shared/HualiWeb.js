@@ -9,31 +9,43 @@
     let root = "/hlzy_jsxsd/", gradeTable;
     if (vpn) {
         if (window.__classflowResult && window.__classflowResult.value==="wait") return true;
-        if (document.querySelector('input[type=password]:not([disabled])')) return false;
         const docs=[document];
         for(const frame of document.querySelectorAll("iframe,frame")){
             try{if(frame.contentDocument) docs.push(frame.contentDocument);}catch(_){}
         }
-        let path, link;
+        // The VPN and academic site each have their own login screen.
+        // Never treat a portal shortcut or a login frame as an authenticated route.
         for(const doc of docs){
-            if(task==="grades"){
+            const login=doc.querySelector('input[type=password]:not([disabled]),form[action*="LoginToXk"]');
+            const prompt=doc.body && /扫码登录|请使用.{0,12}扫码|账号登录|统一身份认证登录/.test(doc.body.innerText||"");
+            if((login&&(!login.getClientRects||login.getClientRects().length))||prompt){
+                delete window.__classflowTried;
+                return false;
+            }
+        }
+        let path, link;
+        root=null;
+        for(const doc of docs){
+            if(!gradeTable){
                 gradeTable=Array.from(doc.querySelectorAll("table")).find(t=>
                     /课程名称|课程名|科目名称/.test(t.textContent)&&/成绩/.test(t.textContent)&&
                     /学分/.test(t.textContent)&&t.rows.length>1&&!t.querySelector("input,form,table"));
-                if(gradeTable)break;
             }
-            for(const url of [doc.URL,...Array.from(doc.querySelectorAll("a[href]"),a=>a.href)]){
+            const routes=Array.from(doc.querySelectorAll("a[href]"),a=>a.href)
+                .filter(h=>/\/(?:kscj\/cjcx_|xskb\/)/i.test(h));
+            for(const url of [doc.URL,...routes]){
                 let u;
                 try{u=new URL(url);}catch(_){continue;}
                 if(u.origin!==location.origin)continue;
                 const match=u.pathname.match(/^(.*\/)(?:framework\/(?:xsMainV(?:_new)?|mainV_index_loadkb)\.htmlx|kscj\/cjcx_|xskb\/)/i)
-                    ||u.pathname.match(/^(.*\/(?:\w+_)?jsxsd\/)/i);
+                    ||(!/\/(?:login|sso|cas|auth|xk\/LoginToXk)(?:[./]|$)/i.test(u.pathname)&&u.pathname.match(/^(.*\/(?:\w+_)?jsxsd\/).+/i));
                 if(match){path=match[1];break;}
             }
-            if(path)break;
+            if(path&&gradeTable)break;
             link=link||Array.from(doc.querySelectorAll("a[href]")).find(a=>
                 /^(教务系统|教务管理系统|教学管理系统|本科教务系统)$/.test(a.textContent.trim())&&
-                a.origin===location.origin&&a.pathname!==location.pathname);
+                ((a.origin===location.origin&&a.pathname!==location.pathname)||
+                 (school===3&&location.hostname==="webvpn.nepu.edu.cn"&&a.origin==="https://jwgl.webvpn.nepu.edu.cn")));
         }
         if(!gradeTable&&!path){
             if(link && !sessionStorage.getItem("classflow.entered")){
@@ -62,9 +74,8 @@
         if (/type\s*=\s*["']?password/i.test(text)) throw Error();
         return text;
     }
-    async function run() {
+    async function run(task) {
         if (task === "grades") {
-            if(gradeTable)return "ok:|"+encodeURIComponent(gradeTable.outerHTML);
             await load("kscj/cjcx_frm");
             const html = await load("kscj/cjcx_list","kksj=&kcxz=&kcmc=&xsfs=all");
             const tables = html.match(/<table\b[^>]*>[\s\S]*?<\/table>/gi) || [];
@@ -84,6 +95,18 @@
         const meta = 'data-value="'+mode[1]+'" '+term[1]+' '+weeks.join("</option>");
         return "ok:"+encodeURIComponent(meta)+"|"+encodeURIComponent(rows.join(""));
     }
-    run().then(value=>state.value=value,()=>state.value="retry");
+    // Keep both requests in this authenticated document. Some portals use
+    // server-side navigation state, so finish the schedule before querying grades.
+    async function combined(){
+        let schedule="", grades="";
+        if(root){
+            try{schedule=await run("all");}catch(_){}
+            try{grades=(await run("grades")).slice(4);}catch(_){}
+        }
+        if(!grades&&gradeTable)grades=encodeURIComponent(gradeTable.outerHTML);
+        if(!schedule&&!grades)throw Error();
+        return (schedule||"ok:|")+"|"+grades;
+    }
+    (vpn?combined():run(task)).then(value=>state.value=value,()=>state.value="retry");
     return true;
 })

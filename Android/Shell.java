@@ -312,7 +312,7 @@ public final class Shell {
         type((TextView)body.getChildAt(3),14,primary);
         page.termFilter=new ScoreFilter(page,this,body);
         if(Schools.web(a)){
-            page.btnQuery.setText("网页登录并查询成绩");
+            page.btnQuery.setText("登录并同步课表和成绩");
             page.btnQuery.setOnClickListener(v->Schools.sync((MainActivity)a,page.termFilter));
         }
         page.renderList();

@@ -347,7 +347,7 @@ public class DesktopApp extends JFrame {
         return p;
     }
     void feedback(){
-        String link=Feedback.link("Windows 1.1.3");
+        String link=Feedback.link("Windows 1.1.4");
         String[] choices={"前往 GitHub","复制链接","取消"};
         int answer=JOptionPane.showOptionDialog(this,Feedback.NOTICE,"问题反馈",-1,-1,null,choices,choices[0]);
         if(answer==0){
@@ -415,7 +415,7 @@ public class DesktopApp extends JFrame {
         report.add(button("问题反馈",true,this::feedback),"East");
         JPanel middle=panel(new BorderLayout());middle.add(report,"North");page.add(middle);
         JPanel notes=panel(new GridLayout(0,1,5,8));pad(notes,20,0);
-        notes.add(text("课表通   /   Windows  1.1.3",16,ink));
+        notes.add(text("课表通   /   Windows  1.1.4",16,ink));
         notes.add(text("勾选记住登录后，密码由当前 Windows 用户加密保存。退出登录可清除。",14,muted));
         notes.add(text("最小化后仍可提醒，关闭窗口即退出。提醒按华立节次时间，仅适用于华立及手动课程。",14,muted));
         page.add(notes,"South");
@@ -458,7 +458,7 @@ public class DesktopApp extends JFrame {
             hint.setText(switch(index){
                 case 0->"仅通过学校 HTTPS 站点登录。";
                 case 1->"下方可扫码登录智慧韩园，仅供网页查看，不会自动同步。";
-                case CampusClient.NEPU,CampusClient.HFZY->"登录后自动识别教务页面。切换账号前请先清除教务数据。";
+                case CampusClient.NEPU,CampusClient.HFZY->"先登录 WebVPN，再登录教务系统，自动同步课表和成绩。";
                 default->"请连接东华校园网。若无 HTTPS 登录页，无法同步。";
             });
         };
@@ -485,7 +485,7 @@ public class DesktopApp extends JFrame {
         int index=school.getSelectedIndex();
         boolean vpn=CampusClient.isWeb(index);
         String id=vpn?"web:"+index:user.getText().trim();
-        boolean keep=!stored.isEmpty()||remember.isSelected();
+        boolean keep=!vpn&&(!stored.isEmpty()||remember.isSelected());
         char[] secret;
         try{secret=stored.isEmpty()?password.getPassword():Services.unlock(stored);}
         catch(RuntimeException|LinkageError e){db.p.remove("password");save();status="登录信息失效，请重新登录。";draw();return;}
@@ -496,11 +496,17 @@ public class DesktopApp extends JFrame {
         if(different&&JOptionPane.showConfirmDialog(this,"切换账号成功后，旧账号的课表和成绩将被清除。继续？","更换账号",0)!=0){Arrays.fill(secret,'\0');return;}
         busy=true;spin.start();status="正在连接"+SCHOOLS[index]+"…";draw();
         new SwingWorker<Void,Void>(){
+            String combinedStatus;
             List<Course> courses;List<Score> scores;String term,encrypted="",mode;List<WeekInfo> weeks;ScheduleParser.KbResult page;LocalDate start;
             protected Void doInBackground()throws Exception{
                 CampusClient client=vpn?null:new CampusClient(index,Base64.getEncoder()::encodeToString);
                 WebResult web=null;
-                if(vpn)web=DesktopWeb.portal(index,grades);
+                if(vpn){
+                    web=DesktopWeb.portal(index);
+                    combinedStatus=web.summary();
+                    if(!web.grades.isEmpty())scores=web.grades;
+                    if(web.main.isEmpty())return null;
+                }
                 else try{
                     client.login(id,new String(secret));
                     if(keep)encrypted=stored.isEmpty()?Services.protect(new String(secret)):stored;
@@ -512,7 +518,7 @@ public class DesktopApp extends JFrame {
                     SwingUtilities.invokeLater(()->{status="请在内置华立教务窗口完成登录，再点击继续。";draw();});
                     web=DesktopWeb.login(grades);
                 }finally{Arrays.fill(secret,'\0');}
-                if(grades){
+                if(grades&&!vpn){
                     scores=ScoreParser.parse(web==null?client.fetchScores(""):web.html);
                     if(scores.stream().noneMatch(s->!s.name.isBlank()&&!s.score.isBlank()))throw new IOException("未识别到有效成绩");
                 }else{
@@ -520,14 +526,14 @@ public class DesktopApp extends JFrame {
                     mode=ScheduleParser.extractSjms(html);
                     if(term.isBlank()||mode.isBlank())throw new IOException("未识别到学期信息");
                     weeks=ScheduleParser.extractWeeks(html);
-                    if(partial&&(!term.equals(termBefore)||target>weeks.size()||!weeks.get(target-1).date.equals(date)))
+                    if(partial&&!vpn&&(!term.equals(termBefore)||target>weeks.size()||!weeks.get(target-1).date.equals(date)))
                         throw new IOException("校历已变化，请同步整学期课表");
                     start=LocalDate.parse(weeks.getFirst().date).with(DayOfWeek.MONDAY);
                     String raw=web==null?client.fetchKbHtml(mode,term,partial?date:"all"):web.html;
                     page=ScheduleParser.parseKbHtml(raw);
                     courses=page.courses;
                     if(courses.isEmpty()&&(!partial||web!=null||page.rows.isEmpty()||raw.contains("item-box")))throw new IOException("未识别到课表");
-                    if(partial&&web!=null)courses=courses.stream().filter(c->ScheduleParser.weekIncluded(c.weeks,target)).toList();
+                    if(partial&&!vpn&&web!=null)courses=courses.stream().filter(c->ScheduleParser.weekIncluded(c.weeks,target)).toList();
                 }
                 return null;
             }
@@ -536,14 +542,14 @@ public class DesktopApp extends JFrame {
                 try{
                     get();
                     if(different){db.clear();filter=0;}
-                    if(partial)courses=WeekData.merge(db.remote,courses,target,weeks.size());
+                    if(partial&&!vpn)courses=WeekData.merge(db.remote,courses,target,weeks.size());
                     db.put("password",encrypted);
                     db.put("school",index);db.put("owner",id);
                     String now=LocalDateTime.now().format(DateTimeFormatter.ofPattern("MM-dd HH:mm"));
-                    if(grades){db.scores=new ArrayList<>(scores);filter=0;db.put("scoreDate",now);}
-                    else{
+                    if(scores!=null){db.scores=new ArrayList<>(scores);filter=0;db.put("scoreDate",now);}
+                    if(courses!=null){
                         db.remote=new ArrayList<>(courses);db.put("synced",now);
-                        if(!partial){
+                        if(vpn||!partial){
                             db.put("remark",page.remark);
                             db.p.keySet().removeIf(k->k.toString().matches("slot[0-9]+"));
                             for(var row:page.rows)if(row.timeText.matches("([01]?[0-9]|2[0-3]):[0-5][0-9]-.+"))db.put("slot"+row.startSection,row.timeText);
@@ -553,7 +559,7 @@ public class DesktopApp extends JFrame {
                             monday=null;week=db.preferred();
                         }
                     }
-                    status=title+"成功"+(keep&&encrypted.isEmpty()?"。网页登录不保存密码。":"");save();
+                    status=vpn?combinedStatus:title+"成功"+(keep&&encrypted.isEmpty()?"。网页登录不保存密码。":"");save();
                 }catch(Exception ex){
                     Throwable cause=ex.getCause();
                     String reason=cause instanceof IOException&&cause.getMessage()!=null&&cause.getMessage().matches("^[\\u4e00-\\u9fa5].{0,60}$")?cause.getMessage():"请检查网络和学校登录方式";

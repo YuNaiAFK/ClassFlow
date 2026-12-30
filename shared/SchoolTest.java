@@ -28,7 +28,7 @@ public class SchoolTest {
         catch(IOException e){assert e.getMessage().contains("密码错误");}
         try{CampusClient.checkHuali(passive+"<input name=userPassword>",true);throw new AssertionError();}
         catch(IOException e){assert !(e instanceof CampusClient.VerificationRequired);}
-        assert CampusClient.WEBVPN.equals("https://webvpn.nepu.edu.cn/");
+        assert CampusClient.WEBVPN.equals("https://jwgl.webvpn.nepu.edu.cn/");
         try{new CampusClient(CampusClient.NEPU,b->"");throw new AssertionError("WebVPN must not accept app credentials");}
         catch(IllegalArgumentException expected){}
         assert CampusClient.isWeb(4)&&CampusClient.isWeb(3)&&!CampusClient.isWeb(2);

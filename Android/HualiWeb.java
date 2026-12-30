@@ -45,7 +45,7 @@ final class HualiWeb {
         }catch(InterruptedException e){
             Thread.currentThread().interrupt();throw new IOException("网页登录已中止");
         }finally{UI.post(flow::close);}
-        return new WebResult(flow.data,task);
+        return new WebResult(flow.data,CampusClient.isWeb(school)?"both":task);
     }
     static void destroy(Activity a){
         if(active!=null && active.dialog!=null && active.dialog.getOwnerActivity()==a)active.close();
@@ -93,7 +93,7 @@ final class HualiWeb {
         info=new TextView(a);Shell.type(info,14,ui.ink);info.setPadding(pad,pad,pad,pad);root.addView(info);
         web=new WebView(a);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         Button cancel=new Button(a),reload=new Button(a);resume=new Button(a);
-        cancel.setText(hanshan()?"关闭":"取消");reload.setText("重载");resume.setText(hanshan()?"打开教务系统":task.equals("grades")?"继续查询":"继续同步");
+        cancel.setText(hanshan()?"关闭":"取消");reload.setText("重载");resume.setText(portal()?"同步课表和成绩":hanshan()?"打开教务系统":task.equals("grades")?"继续查询":"继续同步");
         for(Button b:new Button[]{cancel,reload,resume}){
             ui.style(b);bar.addView(b,new LinearLayout.LayoutParams(0,ui.dp(48),b==resume?2:1));
         }
@@ -140,7 +140,7 @@ final class HualiWeb {
         if(done || generation!=ticket)return;
         web.evaluateJavascript("window.__classflowResult && window.__classflowResult.value",r->{
             if(done || ticket!=generation)return;
-            if("\"wait\"".equals(r) && n<120){UI.postDelayed(()->poll(ticket,n+1),300);return;}
+            if("\"wait\"".equals(r) && n<(portal()?240:120)){UI.postDelayed(()->poll(ticket,n+1),300);return;}
             if(r!=null && r.startsWith("\"ok:")){
                 try{data=(String)new org.json.JSONTokener(r).nextValue();close();return;}
                 catch(org.json.JSONException ignored){}

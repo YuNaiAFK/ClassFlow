@@ -52,6 +52,13 @@ class HualiTest {
         catch(CampusClient.VerificationRequired expected){assert requests==9;}
         String data="ok:"+URLEncoder.encode(main,UTF_8)+"|"+URLEncoder.encode(kb,UTF_8);
         assert new WebResult(data,"all").html.equals(kb);
+        String grades=URLEncoder.encode("<table id='dataList'><tr><th>课程名称</th><th>学分</th><th>成绩</th></tr><tr><td>数学</td><td>3</td><td>90</td></tr></table>",UTF_8);
+        WebResult both=new WebResult(data+"|"+grades,"both");
+        assert both.html.equals(kb)&&both.grades.getFirst().score.equals("90");
+        assert new WebResult(data+"|","both").grades.isEmpty();
+        assert new WebResult("ok:||"+grades,"both").main.isEmpty();
+        try{new WebResult("ok:||","both");throw new AssertionError();}
+        catch(IOException expected){}
         try{new WebResult(null,"grades");throw new AssertionError();}
         catch(IOException expected){}
         System.out.println("Huali login, timetable and grade fixtures passed");

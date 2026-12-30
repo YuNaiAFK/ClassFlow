@@ -14,11 +14,11 @@ sealed class HualiWeb : Form {
     readonly string task;
     int generation, school;
     bool Portal {get{return school!=0;}}
-    const string Guide="请完成校方认证。如未自动跳转，请进入教务系统并打开相应页面。";
+    const string Guide="① 登录 WebVPN   →   ② 登录教务系统   →   自动同步课表和成绩。若未跳转，请点开教务入口。";
     readonly Timer scan=new Timer{Interval=1500};
     const string Home="https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx";
     bool Hanshan {get{return task=="hstc";}}
-    string StartUrl {get{return school==3?"https://webvpn.nepu.edu.cn/":school==4?"https://hfzy.vpn.htc.edu.cn:10443/https/webvpn3fcd2ad6ffa12167dd64a6226077d35a/rod_hz_home/index":Hanshan?"https://hscas.hstc.edu.cn/cas/login":Home;}}
+    string StartUrl {get{return school==3?"https://jwgl.webvpn.nepu.edu.cn/":school==4?"https://hfzy.vpn.htc.edu.cn:10443/https/webvpn3fcd2ad6ffa12167dd64a6226077d35a/rod_hz_home/index":Hanshan?"https://hscas.hstc.edu.cn/cas/login":Home;}}
     bool Trusted(string url){
         Uri u;
         if(Portal)return Uri.TryCreate(url,UriKind.Absolute,out u)&&u.Scheme=="https"&&u.UserInfo==""
@@ -41,7 +41,7 @@ sealed class HualiWeb : Form {
         var bar=new Panel{Dock=DockStyle.Top,Height=72,Padding=new Padding(15,12,15,12),BackColor=Color.FromArgb(232,247,244)};
         hint.Text=Portal?Guide:Hanshan?"请在校方页面选择扫码登录。":"请使用与课表通相同的账号，在校方页面完成登录和验证码，再点击右侧按钮。";
         hint.Dock=DockStyle.Fill;hint.TextAlign=ContentAlignment.MiddleLeft;
-        resume.Dock=DockStyle.Right;resume.Width=130;resume.Text=Hanshan?"打开教务系统":task=="grades"?"继续查询":"继续同步";
+        resume.Dock=DockStyle.Right;resume.Width=130;resume.Text=Portal?"同步课表和成绩":Hanshan?"打开教务系统":task=="grades"?"继续查询":"继续同步";
         resume.BackColor=Color.Teal;resume.ForeColor=Color.White;resume.FlatStyle=FlatStyle.Flat;
         resume.Enabled=false;if(Hanshan)resume.Click+=(s,e)=>web.CoreWebView2.Navigate("https://jwgl.hstc.edu.cn/");
         else resume.Click+=Continue;
@@ -87,7 +87,7 @@ sealed class HualiWeb : Form {
             if(!Trusted(web.CoreWebView2.Source))return;
             if(Portal&&sender!=null)await web.ExecuteScriptAsync("delete window.__classflowTried");
             if(await web.ExecuteScriptAsync(js+"('"+task+"',"+school+")")!="true")return;
-            for(int i=0;i<120;i++){
+            for(int i=0;i<(Portal?240:120);i++){
                 await Task.Delay(300);
                 if(IsDisposed||serial!=generation)return;
                 var result=await web.ExecuteScriptAsync("window.__classflowResult && window.__classflowResult.value");
