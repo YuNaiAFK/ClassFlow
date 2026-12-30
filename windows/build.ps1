@@ -32,15 +32,18 @@ try{
     $ico.Write([int]22)
     $ico.Write($png)
 }finally{$ico.Dispose()}
-$version='1.0.4'
+$version='1.0.5'
 jpackage --icon "$b/icon.ico" --type app-image --dest "$b/out" --name 课表通 --app-version $version --input "$b/input" --main-jar ClassFlow.jar --main-class com.hltz.classreminder.DesktopApp --add-modules java.desktop,java.logging,jdk.crypto.ec,jdk.charsets --java-options "-Dfile.encoding=UTF-8"
 $dest="$b/out/课表通"
 Copy-Item 使用说明.txt $dest
-[IO.Compression.ZipFile]::CreateFromDirectory($dest,"$b/ClassFlow-Windows-x64.zip",[IO.Compression.CompressionLevel]::Optimal,$true)
-$release="$PSScriptRoot/releases/v$version"
-if(Test-Path -LiteralPath $release){$release+="-$(Get-Date -Format yyyyMMdd-HHmmss)"}
-New-Item -Type Directory -Path $release|Out-Null
-Copy-Item -LiteralPath $dest -Destination $release -Recurse
-Copy-Item -LiteralPath "$b/ClassFlow-Windows-x64.zip" -Destination $release
-Write-Host "$release"
+[IO.Compression.ZipFile]::CreateFromDirectory($dest,"$b/ClassFlow.zip",[IO.Compression.CompressionLevel]::Optimal,$false)
+$csc="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+$work=$b.FullName
+"[assembly: System.Reflection.AssemblyVersion(""$version.0"")]" | Set-Content "$work\Version.cs" -Encoding UTF8
+& $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$work\课表通.exe" "/win32icon:$work\icon.ico" "/resource:$work\ClassFlow.zip,ClassFlow.zip" /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:System.Windows.Forms.dll Launcher.cs "$work\Version.cs"
+$release="$PSScriptRoot\releases\v$version"
+if((Test-Path -LiteralPath $release) -and (Get-ChildItem -LiteralPath $release -Force)){$release+="-$(Get-Date -Format yyyyMMdd-HHmmss)"}
+New-Item -Type Directory -Path $release -Force|Out-Null
+Copy-Item -LiteralPath "$work\课表通.exe" -Destination $release
+Write-Host "$release\课表通.exe"
 } finally { Pop-Location }

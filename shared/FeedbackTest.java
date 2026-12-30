@@ -2,7 +2,7 @@ package com.hltz.classreminder;
 import java.net.*;
 class FeedbackTest {
     public static void main(String[] args)throws Exception{
-        for(String version:new String[]{"Android 4.2.7","Windows 1.0.4"}){
+        for(String version:new String[]{"Android 4.2.7","Windows 1.0.5"}){
             URI link=URI.create(Feedback.link(version));
             assert link.getScheme().equals("https")&&link.getHost().equals("github.com");
             assert link.getPath().equals("/YuNaiAFK/ClassFlow/issues/new");

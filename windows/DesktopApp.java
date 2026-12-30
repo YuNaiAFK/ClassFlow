@@ -273,7 +273,7 @@ public class DesktopApp extends JFrame {
         return p;
     }
     void feedback(){
-        String link=Feedback.link("Windows 1.0.4");
+        String link=Feedback.link("Windows 1.0.5");
         String[] choices={"前往 GitHub","复制链接","取消"};
         int answer=JOptionPane.showOptionDialog(this,Feedback.NOTICE,"问题反馈",-1,-1,null,choices,choices[0]);
         if(answer==0){
@@ -320,7 +320,7 @@ public class DesktopApp extends JFrame {
         report.add(button("问题反馈",true,this::feedback),"East");
         JPanel middle=panel(new BorderLayout());middle.add(report,"North");page.add(middle);
         JPanel notes=panel(new GridLayout(0,1,5,8));pad(notes,20,0);
-        notes.add(text("课表通   /   Windows  1.0.4",16,ink));
+        notes.add(text("课表通   /   Windows  1.0.5",16,ink));
         notes.add(text("账号与学习数据保存在当前 Windows 用户目录。密码不写入磁盘。",14,muted));
         notes.add(text("修改开学日期会调整本地课程对应的日历日期。",14,muted));
         page.add(notes,"South");return page;

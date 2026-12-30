@@ -2,7 +2,7 @@
 
 在 Android 手機上查看課表、設定上課提醒，並依學期查詢成績。同步課表並成功查詢一次成績後，即使沒有網路，也能查看上次儲存的資料。
 
-**[下載 Android 正式版](https://github.com/YuNaiAFK/ClassFlow/releases/latest)** · **[下載 Windows x64 便攜版](https://github.com/YuNaiAFK/ClassFlow/releases/tag/windows-v1.0.4)** · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues)
+**[下載 Android 正式版](https://github.com/YuNaiAFK/ClassFlow/releases/latest)** · **[下載 Windows x64 單檔版](https://github.com/YuNaiAFK/ClassFlow/releases/tag/windows-v1.0.5)** · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues)
 
 ## 東北石油大學
 
@@ -10,7 +10,7 @@ Android 在設定中選擇「东北石油大学 · WebVPN」，Windows 則在同
 
 ## Windows 版
 
-完整解壓縮 ZIP，保留 `app` 和 `runtime` 資料夾，按兩下 `课表通.exe` 即可啟動，不必另裝 Java。到「偏好设置」設定第一週的星期一，再點選課表空白格排課。三校的線上登入與同步仍待實際帳號驗證。電腦與手機各自儲存資料，電腦版不儲存密碼。
+從 1.0.5 起，按兩下單一 EXE 即可啟動，不必另裝 Java。首次執行時，程式會將執行環境解壓縮到 %LOCALAPPDATA%\ClassFlow\runtime-cache。舊版 ZIP 仍須完整解壓縮。到「偏好设置」設定第一週的星期一，再點選課表空白格排課。三校的線上登入與同步仍待實際帳號驗證。電腦與手機各自儲存資料，電腦版不儲存密碼。
 
 ## 回報問題
 
@@ -63,7 +63,7 @@ Android 在設定中選擇「东北石油大学 · WebVPN」，Windows 則在同
 
 兩個平台共用 [shared](shared/) 的教務連線、資料解析與回報範本。請保留此目錄，並從專案根目錄執行下列指令。
 
-- [windows](windows/)：在 Windows x64 安裝 JDK 21 與 PowerShell 7.4 以上，執行 `pwsh -File ./windows/build.ps1`。首次建置會下載 FlatLaf。EXE 與完整 ZIP 位於 `windows/releases/`。
+- [windows](windows/)：在 Windows x64 安裝 JDK 21 與 PowerShell 7.4 以上，執行 `pwsh -File ./windows/build.ps1`。首次建置會下載 FlatLaf。使用 Windows 內建的 .NET Framework 編譯單檔啟動程式，產出的單一 EXE 位於 `windows/releases/`。
 - [Android](Android/)：以既有 APK 為基礎，使用 Apktool、Smali 與 Java 建置。根目錄的 [build.ps1](build.ps1) 仍可用來建置 Android 版。
 
 <details>
