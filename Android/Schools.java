@@ -17,18 +17,39 @@ public final class Schools {
     }
     public static int school(Context c){return selected(prefs(c));}
     static boolean web(Context c){return CampusClient.isWeb(school(c));}
-    static void openWeb(Context c){
-        String url=CampusClient.portal(school(c));
-        try{c.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)));}
-        catch(ActivityNotFoundException | SecurityException ex){
-            Toast.makeText(c,"请在浏览器打开 "+url,Toast.LENGTH_LONG).show();
-        }
+    static void openWeb(Context context){sync((MainActivity)context,null);}
+    static void sync(MainActivity host,ScoreFilter filter){
+        int school=school(host);
+        if(!CampusClient.isWeb(school))return;
+        new Thread(()->{
+            try{
+                WebResult result=HualiWeb.login(filter==null?"all":"grades",school);
+                List<Score> scores=filter==null?null:ScoreParser.parse(result.html);
+                ScheduleParser.KbResult kb=filter==null?ScheduleParser.parseKbHtml(result.html):null;
+                List<WeekInfo> weeks=filter==null?ScheduleParser.extractWeeks(result.main):null;
+                host.runOnUiThread(()->{
+                    if(host.isFinishing()||host.isDestroyed()||school!=school(host))return;
+                    if(filter!=null){filter.received(owner(prefs(host)),scores);return;}
+                    Store db=new Store(host);
+                    db.saveWeeks(weeks);db.setSemesterStart(weeks.get(0).date);
+                    db.setXnxq(ScheduleParser.extractXnxq(result.main));
+                    db.saveKbMeta(kb.rows,kb.remark);db.saveCourses(kb.courses);
+                    db.setLastSync(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.CHINA).format(new Date()));
+                    host.recreate();
+                });
+            }catch(Exception failure){
+                host.runOnUiThread(()->{
+                    if(!host.isDestroyed())Toast.makeText(host,"未完成网页同步，已保留原数据",Toast.LENGTH_LONG).show();
+                });
+            }
+        },"webvpn-sync").start();
     }
     static Button webButton(Shell ui){
-        Button b=new Button(ui.a);ui.style(b);b.setText("打开"+NAMES[school(ui.a)]);
+        Button b=new Button(ui.a);ui.style(b);b.setText("网页登录并同步课表");
         b.setOnClickListener(v->openWeb(ui.a));return b;
     }
     static String owner(SharedPreferences p){
+        if(CampusClient.isWeb(selected(p)))return "web:"+IDS[selected(p)];
         return p.getBoolean("portalImported",false)?p.getString("portalProfile",""):p.getString("account","");
     }
     static void install(Shell ui,LinearLayout panel){

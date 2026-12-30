@@ -60,7 +60,7 @@ public class CampusClient {
             default:throw new IllegalArgumentException("该学校未配置 WebVPN");
         }
     }
-    public static final String WEBVPN_HINT="请在校方网页完成身份认证。如有扫码选项，请本人扫码。暂不支持自动同步课表和成绩。";
+    public static final String WEBVPN_HINT="请在内置网页完成认证。若未自动进入教务系统，请点开校方的教务入口。";
     private static final String HUALI="https://www.hltz.net/hlzy_jsxsd";
     static final String DONGHUA="http://10.10.0.122/jsxsd";
     private final URL entry;

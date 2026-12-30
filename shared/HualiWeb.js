@@ -1,8 +1,53 @@
-// Called only after the user clicks Continue on the school site.
+// WebVPN: observe same-origin academic pages after user authentication.
+ // Huali: only run after the user clicks Continue.
 // Use the browser's own session, never pass cookies or form values to native code.
-(function(task) {
-    if (location.origin !== "https://www.hltz.net") return false;
-    const root = "/hlzy_jsxsd/";
+(function(task, school) {
+    const vpn = school===3 || school===4;
+    const suffix = school===3 ? ".nepu.edu.cn" : ".htc.edu.cn";
+    if (vpn ? location.protocol!=="https:" || !location.hostname.endsWith(suffix) :
+              location.origin !== "https://www.hltz.net") return false;
+    let root = "/hlzy_jsxsd/", gradeTable;
+    if (vpn) {
+        if (window.__classflowResult && window.__classflowResult.value==="wait") return true;
+        if (document.querySelector('input[type=password]:not([disabled])')) return false;
+        const docs=[document];
+        for(const frame of document.querySelectorAll("iframe,frame")){
+            try{if(frame.contentDocument) docs.push(frame.contentDocument);}catch(_){}
+        }
+        let path, link;
+        for(const doc of docs){
+            if(task==="grades"){
+                gradeTable=Array.from(doc.querySelectorAll("table")).find(t=>
+                    /课程名称|课程名|科目名称/.test(t.textContent)&&/成绩/.test(t.textContent)&&
+                    /学分/.test(t.textContent)&&t.rows.length>1&&!t.querySelector("input,form,table"));
+                if(gradeTable)break;
+            }
+            for(const url of [doc.URL,...Array.from(doc.querySelectorAll("a[href]"),a=>a.href)]){
+                let u;
+                try{u=new URL(url);}catch(_){continue;}
+                if(u.origin!==location.origin)continue;
+                const match=u.pathname.match(/^(.*\/)(?:framework\/(?:xsMainV(?:_new)?|mainV_index_loadkb)\.htmlx|kscj\/cjcx_|xskb\/)/i)
+                    ||u.pathname.match(/^(.*\/(?:\w+_)?jsxsd\/)/i);
+                if(match){path=match[1];break;}
+            }
+            if(path)break;
+            link=link||Array.from(doc.querySelectorAll("a[href]")).find(a=>
+                /^(教务系统|教务管理系统|教学管理系统|本科教务系统)$/.test(a.textContent.trim())&&
+                a.origin===location.origin&&a.pathname!==location.pathname);
+        }
+        if(!gradeTable&&!path){
+            if(link && !sessionStorage.getItem("classflow.entered")){
+                sessionStorage.setItem("classflow.entered","1");location.assign(link.href);
+            }
+            return false;
+        }
+        if(path){
+            if(path.startsWith("//"))return false;
+            root=path;
+            if(!gradeTable && window.__classflowTried===task+root)return false;
+            window.__classflowTried=task+root;
+        }
+    }
     const state = window.__classflowResult = { value: "wait" };
     async function load(path, body) {
         const opts = {mode:"same-origin",credentials:"same-origin",cache:"no-store"};
@@ -19,6 +64,7 @@
     }
     async function run() {
         if (task === "grades") {
+            if(gradeTable)return "ok:|"+encodeURIComponent(gradeTable.outerHTML);
             await load("kscj/cjcx_frm");
             const html = await load("kscj/cjcx_list","kksj=&kcxz=&kcmc=&xsfs=all");
             const tables = html.match(/<table\b[^>]*>[\s\S]*?<\/table>/gi) || [];

@@ -299,9 +299,6 @@ public final class Shell {
         page.addView(Schools.webButton(this),-1,-2);return page;
     }
     ScrollView scorePage(){
-        if(Schools.web(a)){
-            ScrollView web=new ScrollView(a);web.setBackgroundColor(bg);web.addView(webPage());return web;
-        }
         ScoreActivity page=new ScoreActivity(a);
         ScrollView content=(ScrollView)page.createPage();
         ViewGroup body=(ViewGroup)content.getChildAt(0);
@@ -314,6 +311,10 @@ public final class Shell {
         type((TextView)body.getChildAt(2),14,ink);
         type((TextView)body.getChildAt(3),14,primary);
         page.termFilter=new ScoreFilter(page,this,body);
+        if(Schools.web(a)){
+            page.btnQuery.setText("网页登录并查询成绩");
+            page.btnQuery.setOnClickListener(v->Schools.sync((MainActivity)a,page.termFilter));
+        }
         page.renderList();
         return content;
     }
@@ -343,7 +344,7 @@ public final class Shell {
         type((TextView)notes,13,dark?0xffc9c5d0:0xff565360);notes.setPadding(0,dp(12),0,0);type((TextView)tip,14,primary);
         ((TextView)notes).setText(Schools.school(a)!=0?"点按课程可查看详情。暂不支持本校课程提醒。":"点按课程可查看详情。为保证提醒准时送达，请允许自启动并将电池策略设为「不限制」。");
         ((MainActivity)a).accountPanel=new AccountPanel(this,settings);
-        if(Schools.web(a)){
+        if(Schools.web(a)&&new Store(a).loadCourses().isEmpty()){
             schedule.setVisibility(GONE);notes.setVisibility(GONE);body.addView(webPage(),0);
         }
         new Tabs(this,root,scroll,settings);

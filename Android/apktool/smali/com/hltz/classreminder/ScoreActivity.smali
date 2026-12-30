@@ -6,7 +6,7 @@
 # instance fields
 .field private btnExport:Landroid/widget/Button;
 
-.field private btnQuery:Landroid/widget/Button;
+.field public btnQuery:Landroid/widget/Button;
 
 .field private listContainer:Landroid/widget/LinearLayout;
 

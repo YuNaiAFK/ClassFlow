@@ -12,23 +12,34 @@ sealed class HualiWeb : Form {
     readonly Button resume=new Button();
     readonly Label hint=new Label();
     readonly string task;
-    int generation;
+    int generation, school;
+    bool Portal {get{return school!=0;}}
+    const string Guide="请完成校方认证。如未自动跳转，请进入教务系统并打开相应页面。";
+    readonly Timer scan=new Timer{Interval=1500};
     const string Home="https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx";
     bool Hanshan {get{return task=="hstc";}}
-    string StartUrl {get{return Hanshan?"https://hscas.hstc.edu.cn/cas/login":Home;}}
+    string StartUrl {get{return school==3?"https://webvpn.nepu.edu.cn/":school==4?"https://hfzy.vpn.htc.edu.cn:10443/https/webvpn3fcd2ad6ffa12167dd64a6226077d35a/rod_hz_home/index":Hanshan?"https://hscas.hstc.edu.cn/cas/login":Home;}}
     bool Trusted(string url){
         Uri u;
+        if(Portal)return Uri.TryCreate(url,UriKind.Absolute,out u)&&u.Scheme=="https"&&u.UserInfo==""
+            &&u.Host.EndsWith(school==3?".nepu.edu.cn":".htc.edu.cn",StringComparison.OrdinalIgnoreCase)
+            &&(u.IsDefaultPort||(u.Host=="hfzy.vpn.htc.edu.cn"&&u.Port==10443));
         return Uri.TryCreate(url,UriKind.Absolute,out u) && u.Scheme=="https" && (Hanshan?u.Host.EndsWith(".hstc.edu.cn",StringComparison.OrdinalIgnoreCase):u.Host=="www.hltz.net") && u.IsDefaultPort && u.UserInfo=="";
     }
     HualiWeb(string task){
+        if(task=="3:grades"||task=="3:all"||task=="4:grades"||task=="4:all"){
+            school=task[0]-'0';task=task.Substring(2);
+            scan.Tick+=(s,e)=>{if(resume.Enabled)Continue(null,e);};
+            FormClosed+=(s,e)=>scan.Dispose();
+        }
         this.task=task;
-        Text=Hanshan?"智慧韩园 · 韩山师范学院统一身份认证":"课表通  ·  华立教务  |  www.hltz.net";
+        Text=Portal?(school==3?"东北石油大学":"合肥职业技术学院")+" · WebVPN":Hanshan?"智慧韩园 · 韩山师范学院统一身份认证":"课表通  ·  华立教务  |  www.hltz.net";
         Font=new Font("Microsoft YaHei UI",10);
         StartPosition=FormStartPosition.CenterScreen; Width=1080;Height=760;
         MinimumSize=new Size(760,480);
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         var bar=new Panel{Dock=DockStyle.Top,Height=72,Padding=new Padding(15,12,15,12),BackColor=Color.FromArgb(232,247,244)};
-        hint.Text=Hanshan?"请在校方页面选择扫码登录。":"请使用与课表通相同的账号，在校方页面完成登录和验证码，再点击右侧按钮。";
+        hint.Text=Portal?Guide:Hanshan?"请在校方页面选择扫码登录。":"请使用与课表通相同的账号，在校方页面完成登录和验证码，再点击右侧按钮。";
         hint.Dock=DockStyle.Fill;hint.TextAlign=ContentAlignment.MiddleLeft;
         resume.Dock=DockStyle.Right;resume.Width=130;resume.Text=Hanshan?"打开教务系统":task=="grades"?"继续查询":"继续同步";
         resume.BackColor=Color.Teal;resume.ForeColor=Color.White;resume.FlatStyle=FlatStyle.Flat;
@@ -52,10 +63,11 @@ sealed class HualiWeb : Form {
             core.Settings.IsWebMessageEnabled=false;core.Settings.AreHostObjectsAllowed=false;
             core.NavigationStarting+=(s,e)=>{
                 if(!Trusted(e.Uri)){e.Cancel=true;hint.Text="已阻止跳转至校外站点。";return;}
-                generation++;resume.Enabled=false;
+                scan.Stop();generation++;resume.Enabled=false;
             };
             core.NavigationCompleted+=(s,e)=>{
                 resume.Enabled=e.IsSuccess && Trusted(core.Source);
+                if(Portal&&resume.Enabled){hint.Text=Guide;scan.Start();return;}
                 hint.Text=resume.Enabled?Hanshan?"请用微信或智慧韩园 App 扫码。认证后可尝试打开教务系统，不会自动同步。":"请确认已用同一账号完成校方登录和验证码，再点击继续。":"页面加载失败，请检查网络后重新加载。";
             };
             core.NewWindowRequested+=(s,e)=>{e.Handled=true;if(Trusted(e.Uri))core.Navigate(e.Uri);};
@@ -68,11 +80,13 @@ sealed class HualiWeb : Form {
     }
     async void Continue(object sender,EventArgs args){
         int serial=generation;
-        resume.Enabled=false;hint.Text="正在读取教务数据…";
+        resume.Enabled=false;if(!Portal)hint.Text="正在读取教务数据…";
         try{
             string js;
             using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("HualiWeb.js")))js=reader.ReadToEnd();
-            if(!Trusted(web.CoreWebView2.Source)||await web.ExecuteScriptAsync(js+"('"+task+"')")!="true")return;
+            if(!Trusted(web.CoreWebView2.Source))return;
+            if(Portal&&sender!=null)await web.ExecuteScriptAsync("delete window.__classflowTried");
+            if(await web.ExecuteScriptAsync(js+"('"+task+"',"+school+")")!="true")return;
             for(int i=0;i<120;i++){
                 await Task.Delay(300);
                 if(IsDisposed||serial!=generation)return;
@@ -87,12 +101,12 @@ sealed class HualiWeb : Form {
         }catch(Exception){if(IsDisposed)return;}
         finally{
             if(!IsDisposed && serial==generation){
-                resume.Enabled=true;hint.Text="未读到数据，请确认已登录并完成验证，再点继续。";
+                resume.Enabled=true;hint.Text=Portal?Guide:"未读到数据，请确认已登录并完成验证，再点继续。";
             }
         }
     }
     [STAThread] static void Main(string[] args){
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-        Application.Run(new HualiWeb(args.Length==1 && (args[0]=="grades"||args[0]=="hstc")?args[0]:"all"));
+        Application.Run(new HualiWeb(args.Length==1 && System.Text.RegularExpressions.Regex.IsMatch(args[0],"^([34]:)?(grades|all)$|^hstc$")?args[0]:"all"));
     }
 }

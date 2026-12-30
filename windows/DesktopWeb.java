@@ -14,7 +14,13 @@ final class DesktopWeb {
     static Process hanshan()throws IOException{return start("hstc");}
     static WebResult login(boolean grades)throws IOException{
         String task=grades?"grades":"all";
-        Process p=start(task);
+        return receive(start(task),task);
+    }
+    static WebResult portal(int school,boolean grades)throws IOException{
+        String task=grades?"grades":"all";
+        return receive(start(school+":"+task),task);
+    }
+    private static WebResult receive(Process p,String task)throws IOException{
         try(BufferedReader in=p.inputReader(StandardCharsets.UTF_8)){
             String data=in.readLine();
             if(p.waitFor()!=0)throw new IOException("内置登录无法启动，请检查 Microsoft Edge WebView2 运行时");

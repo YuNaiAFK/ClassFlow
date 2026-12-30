@@ -4,8 +4,8 @@
 
 | 平台 | 下載正式版 | 安裝方式 |
 | --- | --- | --- |
-| Android 7.0 以上 | [v4.2.10 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.10/ClassFlow-4.2.10.apk) | 開啟 APK，依系統提示安裝。 |
-| Windows x64 | [v1.1.2 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.2/ClassFlow-Windows-1.1.2-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
+| Android 7.0 以上 | [v4.2.11 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.11/ClassFlow-4.2.11.apk) | 開啟 APK，依系統提示安裝。 |
+| Windows x64 | [v1.1.3 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.3/ClassFlow-Windows-1.1.3-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
 
 [介面預覽](#介面預覽) · [支援學校](#支援學校) · [第一次使用](#第一次使用) · [常見問題](#常見問題) · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues) · [開發與建置](#開發與建置)
 
@@ -31,8 +31,10 @@
 | 華立教務 | 可直接同步 | 使用教務帳號。若校方要求驗證碼，請手動發起同步或查詢，在內建視窗完成驗證。 |
 | 韓山師範學院 | 可嘗試直接同步 | 使用教務帳號。另有「智慧韓園」入口，僅供瀏覽。 |
 | 廣州東華職業學院 | 可嘗試直接同步 | 先連上校園網路。校方入口 `http://10.10.0.122/jsxsd` 必須轉至受信任的 HTTPS 登入頁，程式才會送出密碼。 |
-| 合肥職業技術學院 | 僅供瀏覽 | Android 4.2.10、Windows 1.1.2 起，選擇「合肥职业技术学院 · WebVPN」，在[校方入口](https://hfzy.vpn.htc.edu.cn:10443/https/webvpn3fcd2ad6ffa12167dd64a6226077d35a/rod_hz_home/index)登入後查看課表與成績，不會自動匯入。 |
-| 東北石油大學 | 僅供瀏覽 | 選擇「东北石油大学 · WebVPN」，在瀏覽器開啟[校方 WebVPN](https://webvpn.nepu.edu.cn/)，自行完成認證後進入教務系統。 |
+| 合肥職業技術學院 | 內建網頁（測試中） | 選擇「合肥职业技术学院 · WebVPN」，在[校方入口](https://hfzy.vpn.htc.edu.cn:10443/https/webvpn3fcd2ad6ffa12167dd64a6226077d35a/rod_hz_home/index)完成認證。 |
+| 東北石油大學 | 內建網頁（測試中） | 選擇「东北石油大学 · WebVPN」，開啟[校方 WebVPN](https://webvpn.nepu.edu.cn/)，自行完成認證後進入教務系統。 |
+
+**WebVPN（Android 4.2.11、Windows 1.1.3）**：同步課表與查詢成績需分別操作。在內建視窗登入後，若未自動跳轉，請點選校方教務系統。程式會嘗試讀取相容的教務頁面，目前僅以模擬資料測試，兩校均待實測。資料依學校儲存，同校更換帳號前請先清除舊資料。
 
 韓師與東華的直接登入僅支援相容的 HTTPS 教務表單，尚不支援驗證碼、統一身分驗證或上課提醒。兩校仍待校內實測，Windows 版的華立登入與同步也待實際帳號驗證。
 
