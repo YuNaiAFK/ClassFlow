@@ -4,8 +4,8 @@
 
 | 平台 | 下載正式版 | 安裝方式 |
 | --- | --- | --- |
-| Android 7.0 以上 | [v4.2.23 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.23/ClassFlow-4.2.23.apk) | 開啟 APK，依系統提示安裝。 |
-| Windows x64 | [v1.1.14 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.14/ClassFlow-Windows-1.1.14-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
+| Android 7.0 以上 | [v4.2.24 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.24/ClassFlow-4.2.24.apk) | 開啟 APK，依系統提示安裝。 |
+| Windows x64 | [v1.1.15 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.15/ClassFlow-Windows-1.1.15-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
 
 [介面預覽](#介面預覽) · [支援學校](#支援學校) · [第一次使用](#第一次使用) · [常見問題](#常見問題) · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues) · [開發與建置](#開發與建置)
 

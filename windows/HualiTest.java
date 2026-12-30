@@ -62,6 +62,27 @@ class HualiTest {
             assert tables.grades.getFirst().score.equals("88")&&tables.grades.getFirst().gpa.equals("3.5");
             assert ScheduleParser.extractWeeks(tables.main).getFirst().date.equals("2026-09-07");
         }
+        WebResult noGrades=new WebResult("ok:!G403!"+data.substring(3)+"|#TEST0001","both");
+        assert noGrades.sameOwner("TEST0001")&&noGrades.html.equals(kb)&&noGrades.grades.isEmpty();
+        assert Feedback.record(Feedback.Operation.WEB,noGrades.failure()).code.equals("E14-HTTP 成绩接口 · HTTP 403");
+        WebResult noCourse=new WebResult("ok:!S503!||"+grades,"both");
+        assert noCourse.main.isEmpty()&&noCourse.grades.size()==1;
+        assert Feedback.record(Feedback.Operation.WEB,noCourse.failure()).code.equals("E14-HTTP 课表接口 · HTTP 503");
+        for(String kind:new String[]{"weekly","both","all","grades"}){
+            try{new WebResult("ok:!S403!||",kind);throw new AssertionError();}
+            catch(Feedback.PageFailure error){assert error.code.equals("E14-HTTP 课表接口 · HTTP 403");}
+        }
+        var terms=CampusClient.termOptions("<select name=kksj><option>2025-2026-2</option><option>2025-2026-1</option><option>2024-2025-2</option></select>");
+        String header="<table id='dataList'><tr><th>开课学期</th><th>课程名称</th><th>成绩</th></tr>";
+        String recent=header+"<tr><td>2025-2026-2</td><td>A</td><td>92</td></tr><tr><td>2025-2026-1</td><td>B</td><td>88</td></tr></table>";
+        String all=CampusClient.completeScores(terms,recent,term->{
+            assert term.equals("2024-2025-2");
+            return header+"<tr><td></td><td>C</td><td>77</td></tr></table>";
+        });
+        var expanded=ScoreParser.parse(all);
+        assert expanded.size()==3&&expanded.getLast().term.equals("2024-2025-2");
+        try{CampusClient.completeScores(terms,recent,t->recent);throw new AssertionError();}
+        catch(IOException expected){}
         WebResult marked=new WebResult(data+"|"+grades+"#TEST0001","both");
         assert marked.sameOwner("TEST0001")&&!marked.sameOwner("TEST0002")&&!marked.incomplete();
         WebResult weekly=new WebResult(data+"|#TEST0001","weekly");

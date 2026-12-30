@@ -100,8 +100,8 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
                 ScheduleParser.KbResult page=ScheduleParser.parseKbHtml(html);
                 if(page.rows.isEmpty() && page.courses.isEmpty() ||
                    page.courses.isEmpty() && html.contains("item-box"))throw new IllegalArgumentException();
-                List<Course> incoming=new ArrayList<>();
-                for(Course c:page.courses)if(!vpn||ScheduleParser.weekIncluded(c.weeks,week))incoming.add(c);
+                // WeekData must see a wrong-week response before any filtering.
+                List<Course> incoming=page.courses;
                 a.runOnUiThread(()->{
                     if(ticket!=generation)return;
                     setBusy(false);

@@ -112,7 +112,7 @@ public final class Schools {
                         }
                         String message=result.summary();
                         if(result.incomplete()){
-                            Feedback.record(Feedback.Operation.WEB,new java.io.IOException("未读取到完整课表和成绩"));
+                            Feedback.record(Feedback.Operation.WEB,result.failure());
                             message+="，可在问题反馈发送匿名日志给开发者";
                         }
                         if(schedule)try{ReminderScheduler.scheduleAll(host);Rain.refresh();}catch(RuntimeException e){message+="，请重新设置提醒";}

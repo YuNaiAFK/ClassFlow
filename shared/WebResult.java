@@ -6,6 +6,10 @@ import java.net.URLDecoder;
 public final class WebResult {
     public final String main,html;
     public final String owner;
+    private final Feedback.PageFailure problem;
+    public IOException failure(){
+        return problem!=null?problem:new IOException("未读取到完整课表和成绩");
+    }
     public boolean sameOwner(String previous){return !owner.isEmpty() && owner.equals(previous);}
     public boolean incomplete(){return main.isEmpty()||grades.isEmpty();}
     public static final String CONFIRM="网页未显示可核对的学号。请确认本次登录与本地课表属于同一账号。切换账号请先退出登录。";
@@ -16,6 +20,16 @@ public final class WebResult {
     public WebResult(String data,String task)throws IOException{
         if(data==null||!data.startsWith("ok:")||data.indexOf('|')<3)
             throw new IOException("已取消网页登录，保留原数据");
+        // A fixed tag travels alongside successful data; never copy arbitrary
+        // text from the web page into a diagnostic or log.
+        if(data.startsWith("ok:!")){
+            if(data.length()<9||!data.substring(3,9).matches("![SG](00[467]|01[02]|[45][0-9]{2})!"))
+                throw new IOException("网页数据不完整");
+            problem=new Feedback.PageFailure(data.charAt(4)=='S'?Feedback.PageFailure.SCHEDULE:Feedback.PageFailure.GRADES,
+                    Integer.parseInt(data.substring(5,8)));
+            data="ok:"+data.substring(9);
+            if(!task.equals("both"))throw problem;
+        }else problem=null;
         int marker=data.lastIndexOf('#');
         boolean weekly=task.equals("weekly");
         owner=(weekly||task.equals("both"))&&marker>0&&data.substring(marker+1).matches("[A-Za-z0-9_-]{5,32}")?data.substring(marker+1):"";
@@ -36,7 +50,10 @@ public final class WebResult {
                 for(Score s:ScoreParser.parse(URLDecoder.decode(data.substring(split+1),"UTF-8")))
                     if(!s.name.trim().isEmpty()&&!s.score.trim().isEmpty()&&!s.score.trim().matches("[-—]+"))grades.add(s);
             }catch(RuntimeException invalid){grades.clear();}
-            if(main.isEmpty()&&grades.isEmpty())throw new IOException("未识别到有效课表或成绩");
+            if(main.isEmpty()&&grades.isEmpty()){
+                if(problem!=null)throw problem;
+                throw new IOException("未识别到有效课表或成绩");
+            }
             return;
         }
         int i=data.indexOf('|');

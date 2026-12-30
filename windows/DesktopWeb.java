@@ -22,7 +22,7 @@ final class DesktopWeb {
     static WebResult login(boolean grades)throws IOException{
         String task=grades?"grades":"all";
         WebResult result=receive(start(task),grades?task:"both");
-        if(!grades&&result.main.isEmpty())throw new IOException("未识别到有效课表");
+        if(!grades&&result.main.isEmpty())throw result.failure();
         return result;
     }
     static WebResult tables(int school,String url,boolean grades)throws IOException{

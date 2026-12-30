@@ -3,6 +3,8 @@
 .source "LoginClient.java"
 
 
+.field public scoreTerms:Ljava/util/Set;
+
 # static fields
 .field public static final BASE:Ljava/lang/String; = "https://www.hltz.net/hlzy_jsxsd"
 
@@ -363,6 +365,11 @@
 
     .line 89
     invoke-static {v0}, Lcom/hltz/classreminder/LoginClient;->readAll(Ljava/net/HttpURLConnection;)Ljava/lang/String;
+
+    move-result-object v4
+    invoke-static {v4}, Lcom/hltz/classreminder/CampusClient;->termOptions(Ljava/lang/String;)Ljava/util/Set;
+    move-result-object v4
+    iput-object v4, p0, Lcom/hltz/classreminder/LoginClient;->scoreTerms:Ljava/util/Set;
 
     .line 90
     invoke-virtual {v0}, Ljava/net/HttpURLConnection;->disconnect()V

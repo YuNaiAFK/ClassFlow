@@ -273,8 +273,52 @@ public class CampusClient {
         if(ScheduleParser.parseKbHtml(html).rows.isEmpty())throw new IOException("无法识别学校课表，保留原课表");
         return html;
     }
-    public String fetchScores(String term)throws IOException{
-        request(new URL(base+"/kscj/cjcx_frm"),null,page);
+    public static Set<String> termOptions(String form){
+        Set<String> terms=new LinkedHashSet<>();
+        for(org.jsoup.nodes.Element option:org.jsoup.Jsoup.parse(form).select("select[name=kksj] option,select#kksj option")){
+            String term=(option.hasAttr("value")?option.val():option.text()).trim();
+            if(term.matches("20\\d\\d-20\\d\\d-[123]"))terms.add(term);
+        }
+        return terms;
+    }
+    interface ScoreQuery {String get(String term)throws IOException;}
+    static String completeScores(Set<String> options,String aggregate,ScoreQuery query)throws IOException{
+        if(options==null||options.isEmpty())return aggregate;
+        List<Score> rows=ScoreParser.parse(aggregate);
+        Set<String> missing=new LinkedHashSet<>(options);
+        boolean unlabelled=false;
+        for(Score row:rows){
+            if(row.term.isEmpty())unlabelled=true;
+            else if(!row.score.isEmpty()&&!row.score.matches("[-—]+"))missing.remove(row.term);
+        }
+        if(unlabelled){rows.clear();missing=new LinkedHashSet<>(options);}
+        if(missing.isEmpty())return aggregate;
+        for(String term:missing){
+            String html=query.get(term);
+            List<Score> more=ScoreParser.parse(html);
+            if(more.isEmpty()&&!(html.contains("课程名称")&&html.contains("成绩"))
+                    &&!Pattern.compile("暂无数据|没有数据|未查询到|没有符合").matcher(html).find())
+                throw new IOException("未识别到学期成绩");
+            for(Score score:more){
+                if(!score.term.isEmpty()&&!term.equals(score.term))throw new IOException("未识别到对应学期成绩");
+                score.term=term;rows.add(score);
+            }
+        }
+        StringBuilder table=new StringBuilder("<table id='dataList'><tr><th>课程名称</th><th>课程性质</th><th>学分</th><th>成绩</th><th>考试类型</th><th>学期</th><th>绩点</th></tr>");
+        for(Score row:rows){
+            table.append("<tr>");
+            for(String cell:new String[]{row.name,row.nature,row.credit,row.score,row.examType,row.term,row.gpa})
+                table.append("<td>").append(org.jsoup.nodes.Entities.escape(cell)).append("</td>");
+            table.append("</tr>");
+        }
+        return table.append("</table>").toString();
+    }
+    private String scorePage(String term)throws IOException{
         return request(new URL(base+"/kscj/cjcx_list"),"kksj="+enc(term)+"&kcxz=&kcmc=&xsfs=all",page);
+    }
+    public String fetchScores(String term)throws IOException{
+        String form=request(new URL(base+"/kscj/cjcx_frm"),null,page);
+        String html=scorePage(term);
+        return term.isEmpty()?completeScores(termOptions(form),html,this::scorePage):html;
     }
 }

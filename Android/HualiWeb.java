@@ -113,7 +113,7 @@ final class HualiWeb {
         if(background&&flow.data==null)throw new IOException("请重新确认网页账号");
         WebResult result=new WebResult(flow.data,CampusClient.isWeb(school)?(task.equals("all")?"both":"weekly"):
             flow.preset()&&task.equals("all")?"both":task);
-        if(flow.preset()&&task.equals("all")&&result.main.isEmpty())throw new IOException("未识别到有效课表");
+        if(flow.preset()&&task.equals("all")&&result.main.isEmpty())throw result.failure();
         return result;
     }
     static void destroy(Activity a){

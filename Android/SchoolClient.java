@@ -62,8 +62,8 @@ public final class SchoolClient extends CampusClient {
     public void syncHualiGrades(MainActivity host,Object job,String account){
         if(original==null||tableHome!=null||!AccountPanel.current(job))return;
         try{
-            java.util.List<Score> rows=verified!=null?verified.grades:ScoreParser.parse(original.fetchScores(""));
-            if(!ScoreSnapshot.usable(rows))throw new IOException("未读取到完整课表和成绩");
+            java.util.List<Score> rows=verified!=null?verified.grades:ScoreParser.parse(fetchScores(""));
+            if(!ScoreSnapshot.usable(rows))throw verified!=null?verified.failure():new IOException("未读取到完整课表和成绩");
             String snapshot=new ScoreSnapshot(System.currentTimeMillis(),rows).encode(account);
             host.runOnUiThread(()->{
                 android.content.SharedPreferences prefs=Schools.prefs(host);
@@ -77,6 +77,8 @@ public final class SchoolClient extends CampusClient {
     @Override public String fetchScores(String term)throws IOException{
         if(tableHome!=null)return HualiWeb.login("grades",school,tableHome).html;
         if(verification)return HualiWeb.login("grades").html;
-        return original==null?super.fetchScores(term):original.fetchScores(term);
+        if(original==null)return super.fetchScores(term);
+        String html=original.fetchScores(term);
+        return term.isEmpty()?completeScores(original.scoreTerms,html,original::fetchScores):html;
     }
 }

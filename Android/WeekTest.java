@@ -50,6 +50,11 @@ class WeekTest {
     }
     data=WeekData.merge(data,Arrays.asList(item("C","")),3,6);
     assert data.size()==3;
+    try{
+        WeekData.merge(data,Arrays.asList(item("wrong","第4周")),3,6);
+        throw new AssertionError("wrong week accepted");
+    }catch(IllegalArgumentException expected){}
+    assert data.stream().anyMatch(c->ScheduleParser.weekIncluded(c.weeks,3));
     assert WeekData.merge(data,Collections.emptyList(),3,6).size()==2;
     WeekInfo w=new WeekInfo();w.index=1;w.date="2026-12-28";
     SimpleDateFormat f=new SimpleDateFormat("yyyy-MM-dd");

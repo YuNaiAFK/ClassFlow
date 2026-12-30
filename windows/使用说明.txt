@@ -1,4 +1,4 @@
-﻿课表通  Windows 1.1.14（x64）
+﻿课表通  Windows 1.1.15（x64）
 
 双击单个 EXE 即可运行，无需安装 Java。首次运行会将程序和运行环境解压到 %LOCALAPPDATA%\ClassFlow\runtime-cache。
 

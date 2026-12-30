@@ -15,10 +15,10 @@ final class Feedback {
     // Windows sends 14000 + stage * 1000 + reason as a process exit code.
     // No URL, server response, exception message or platform diagnostic is accepted.
     static final class PageFailure extends java.io.IOException {
-        static final int INIT=0, VPN=1, ACADEMIC=2, AUTH=3, DIRECT=4;
+        static final int INIT=0, VPN=1, ACADEMIC=2, AUTH=3, DIRECT=4, SCHEDULE=5, GRADES=6;
         static final int UNKNOWN=0, START=1, BLOCK=2, DNS=3, TIMEOUT=4, TLS=5,
             CONNECT=6, LOST=7, REDIRECT=8, PROXY=9, RESPONSE=10, SCHEME=11, AUTH_REQUIRED=12;
-        private static final String[] STAGES={"组件启动","WebVPN","教务页面","统一认证","教务直连"};
+        private static final String[] STAGES={"组件启动","WebVPN","教务页面","统一认证","教务直连","课表接口","成绩接口"};
         private static final String[] REASONS={"原因未识别","内置浏览器启动失败","跨站跳转被拦截","域名解析失败",
             "连接超时","证书或安全连接失败","无法建立连接","网络中断","网页跳转失败","代理认证失败",
             "服务器响应异常","不支持的网址协议","需要身份验证"};

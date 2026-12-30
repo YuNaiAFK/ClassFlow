@@ -12,6 +12,11 @@ async function check(school,task,tables,calendar="第一周：2026-09-07"){
     const document={URL:location.href,title:"乘方教学服务系统",body:{innerText:"2026-2027学年第一学期 "+calendar},
         querySelector:()=>null,querySelectorAll:q=>q==="table"?tables:[]};
     const window={};
+    if(school===5){
+        const inner={...document};
+        const middle={...document,querySelectorAll:q=>q==="iframe,frame"?[{contentDocument:inner}]:[]};
+        document.querySelectorAll=q=>q==="iframe,frame"?[{contentDocument:middle}]:[];
+    }
     const run=vm.runInNewContext(source,{location,document,URL,window});
     if(school===5)assert.equal(run(task,school,false,"https://other.example.edu"),false);
     assert.equal(run(task,school,school<3,location.origin),true);
@@ -22,7 +27,7 @@ async function huali(school,aggregate,proxy=false){
     const location=new URL(proxy?"https://webvpn.example.edu.cn/https/route/jsxsd/framework/xsMainV.htmlx":"https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx");
     const window={},calls=[];
     const document={URL:location.href,body:{innerText:""},querySelector:()=>null,querySelectorAll:()=>[]};
-    const terms=["2026-2027-1","2025-2026-2","2025-2026-1"];
+    const terms=["2026-2027-1","2025-2026-2","2025-2026-1","2024-2025-2"];
     class DOMParser{
         parseFromString(raw){
             if(raw==="form")return {querySelectorAll:()=>terms.map(value=>({value}))};
@@ -43,7 +48,7 @@ async function huali(school,aggregate,proxy=false){
         else{
             assert(path.endsWith("cjcx_list"));
             const term=new URLSearchParams(opts.body).get("kksj");calls.push(term);
-            text=JSON.stringify(term?[term]:aggregate?terms:[]);
+            text=JSON.stringify(term?[term]:aggregate?terms.slice(1,3):[]);
         }
         return {url:url.href,ok:true,text:async()=>text};
     };
@@ -53,7 +58,7 @@ async function huali(school,aggregate,proxy=false){
     const result=decodeURIComponent(window.__classflowResult.value);
     assert.match(result,/^ok:.*item-box.*dataList/);
     for(const term of terms.slice(1))assert(result.includes(term));
-    assert.deepEqual(calls,aggregate?[""]:["",...terms]);
+    assert.deepEqual(calls,aggregate?["",terms[0],terms[3]]:["",...terms]);
 }
 (async()=>{
     for(const aggregate of [true,false])await huali(5,aggregate,true);

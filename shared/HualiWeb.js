@@ -163,15 +163,29 @@
     let root = "/hlzy_jsxsd/", gradeTable;
     if (vpn||direct) {
         if (window.__classflowResult && window.__classflowResult.value==="wait") return true;
-        const docs=[document];
-        for(const frame of document.querySelectorAll("iframe,frame")){
-            try{if(frame.contentDocument) docs.push(frame.contentDocument);}catch(_){}
+        // Traverse only frames the browser allows us to read. Never follow a
+        // cross-origin frame URL or loop over a cyclic document graph.
+        const docs=[document],seen=new Set(docs);
+        for(let i=0;i<docs.length&&docs.length<64;i++){
+            const parent=docs[i];
+            if(!parent.querySelectorAll)continue;
+            for(const frame of parent.querySelectorAll("iframe,frame")){
+                if(docs.length>=64)break;
+                try{
+                    const child=frame.contentDocument;
+                    if(!child||seen.has(child))continue;
+                    if(child.URL&&!/^about:(blank|srcdoc)$/.test(child.URL)&&new URL(child.URL,location.href).origin!==location.origin)continue;
+                    seen.add(child);docs.push(child);
+                }catch(_){}
+            }
         }
         // The VPN and academic site each have their own login screen.
         // Never treat a portal shortcut or a login frame as an authenticated route.
         for(const doc of docs){
-            const login=doc.querySelector('input[type=password]:not([disabled]),form[action*="LoginToXk"]');
-            const prompt=doc.body && /扫码登录|请使用.{0,12}扫码|账号登录|统一身份认证登录/.test(doc.body.innerText||"");
+            const login=doc.querySelector('input[type=password]:not([disabled]),form[action*="LoginToXk"],input[autocomplete="one-time-code"],input[name*="captcha"]');
+            const text=doc.body&&doc.body.innerText||"";
+            const prompt=/扫码(?:登录|认证|验证)|(?:登录|认证|验证)二维码|请使用.{0,12}扫码(?!下载|安装|关注)/.test(text)
+                ||(!/安全退出|退出登录|注销登录|登录成功|认证成功|我的资源|资源列表/.test(text)&&/账号登录|统一身份认证登录/.test(text));
             if((login&&(!login.getClientRects||login.getClientRects().length))||prompt){
                 delete window.__classflowTried;
                 return false;
@@ -185,28 +199,31 @@
             const links=[];
             for(const doc of docs)for(const a of doc.querySelectorAll("a[href]")){
                 const label=a.textContent.trim();
-                if(a.origin!==location.origin||a.pathname===location.pathname||a.hash)continue;
+                if(a.origin!==location.origin||(a.pathname===location.pathname&&a.search===location.search)||a.hash)continue;
                 if((!detected.schedule&&/^(个人课表|学生课表|我的课表|学期课表|课表查询)$/.test(label))||
-                   (!weekly&&!detected.grades&&/^(学生成绩|我的成绩|成绩查询|个人成绩查询)$/.test(label)))links.push(a.href);
+                   (!weekly&&!detected.grades&&/^(学生成绩|我的成绩|成绩查询|个人成绩查询|课程成绩查询)$/.test(label)))links.push(a.href);
             }
             const signature=JSON.stringify([location.href,links,detected,Array.from(owners)]);
             if(window.__classflowTried===signature)return false;
             window.__classflowTried=signature;
             const state=window.__classflowResult={value:"wait"};
             (async()=>{
-                let result=detected;
+                let result=detected,problem;
                 const pages=docs.slice();
                 for(const url of Array.from(new Set(links)).slice(0,2)){
                     if(weekly&&result.schedule)break;
                     try{
-                        const r=await fetch(url,{credentials:"same-origin",mode:"same-origin",cache:"no-store"});
-                        if(!r.ok||new URL(r.url).origin!==location.origin)continue;
-                        const page=new DOMParser().parseFromString(await r.text(),"text/html");
+                        const html=await requestPage(url,{credentials:"same-origin",mode:"same-origin",cache:"no-store"});
+                        const page=new DOMParser().parseFromString(html,"text/html");
                         if(page.querySelector("input[type=password]"))continue;
                         identify(page);
                         pages.push(page);
                         result=readTables(pages)||result;
-                    }catch(_){}
+                    }catch(e){problem=e;}
+                }
+                if(failureCode(problem)&&(!result.schedule||!weekly&&!result.grades)){
+                    if(!vpn||weekly)return report(task==="grades"?"G":"S",problem);
+                    return report(!result.schedule?"S":"G",problem,(result.schedule||"|")+"|"+result.grades);
                 }
                 if(!result.schedule&&!result.grades)return result.missingDate?"calendar":"tables";
                 if(!vpn)return task==="grades"?(result.grades?"ok:|"+result.grades:"tables"):
@@ -238,7 +255,7 @@
             if(path&&gradeTable)break;
             link=link||Array.from(doc.querySelectorAll("a[href]")).find(a=>
                 /^(教务系统|教务管理系统|教学管理系统|本科教务系统)$/.test(a.textContent.trim())&&
-                ((a.origin===location.origin&&a.pathname!==location.pathname)||
+                ((a.origin===location.origin&&(a.pathname!==location.pathname||a.search!==location.search))||
                  (school===3&&location.hostname==="webvpn.nepu.edu.cn"&&a.origin==="https://jwgl.webvpn.nepu.edu.cn")));
         }
         if(!gradeTable&&!path){
@@ -260,6 +277,32 @@
         }
     }
     const state = window.__classflowResult = { value: "wait" };
+    // Retry only idempotent academic reads, once. Never replay a login,
+    // an authorization rejection, or a rate-limited request.
+    function failureCode(e){
+        return Number.isInteger(e)&&((e>=400&&e<=599)||[4,6,7,10,12].includes(e))?e:0;
+    }
+    function report(part,e,payload="||"){
+        const code=failureCode(e);
+        return code?"ok:!"+part+String(code).padStart(3,"0")+"!"+payload:"retry";
+    }
+    async function requestPage(path,opts){
+        for(let attempt=0;attempt<2;attempt++){
+            const controller=typeof AbortController==="function"&&typeof setTimeout==="function"?new AbortController():null;
+            const timer=controller&&setTimeout(()=>controller.abort(),8000);
+            let code;
+            try{
+                const response=await fetch(path,controller?Object.assign({},opts,{signal:controller.signal}):opts);
+                if(!response.ok)throw failureCode(response.status)||10;
+                if(new URL(response.url).origin!==location.origin)throw 10;
+                return await response.text();
+            }catch(err){
+                code=controller&&controller.signal.aborted?4:failureCode(err)||7;
+                if(attempt||![4,7,408,500,502,503,504].includes(code))throw code;
+            }finally{if(controller)clearTimeout(timer);}
+            if(typeof setTimeout==="function")await new Promise(done=>setTimeout(done,600));
+        }
+    }
     async function load(path, body) {
         const opts = {mode:"same-origin",credentials:"same-origin",cache:"no-store"};
         if (body) {
@@ -267,10 +310,8 @@
             opts.headers = {"Content-Type":"application/x-www-form-urlencoded","X-Requested-With":"XMLHttpRequest"};
             opts.body = body;
         }
-        const response = await fetch(root+path,opts);
-        if (!response.ok || new URL(response.url).origin !== location.origin) throw Error();
-        const text = await response.text();
-        if (/type\s*=\s*["']?password/i.test(text)) throw Error();
+        const text = await requestPage(root+path,opts);
+        if (/type\s*=\s*["']?password/i.test(text)) throw 12;
         if(vpn&&typeof DOMParser!=="undefined"&&/学号|学籍号|学生编号/.test(text)){
             const page=new DOMParser().parseFromString(text,"text/html");
             for(const tag of page.querySelectorAll("script,style,form"))tag.remove();
@@ -309,16 +350,19 @@
                 rows.push([name,field("课程性质","课程属性"),field("学分"),score,field("考试性质","考核方式"),semester,field("绩点","课程绩点")]);
             }
         };
-        // A blank term is the official all-terms filter. Fall back to explicit
-        // terms only when the server returns the default term or no rows.
-        try{await query("");}catch(err){if(!terms.length)throw err;}
-        if(terms.length&&new Set(rows.map(row=>row[5])).size<2){
+        // A school may cap the aggregate response at the two newest terms.
+        // Supplement only missing terms, including terms with no published marks.
+        try{await query("");}catch(err){
+            if(!terms.length||failureCode(err))throw err;
             rows.length=0;
-            for(let i=0;i<terms.length;i++){
-                progress.stage="terms";
-                progress.count=(i+1)+"/"+terms.length;
-                await query(terms[i]);
-            }
+        }
+        if(terms.length&&rows.some(row=>!row[5]))rows.length=0;
+        const covered=new Set(rows.map(row=>row[5]));
+        const missing=terms.filter(term=>!covered.has(term));
+        for(let i=0;i<missing.length;i++){
+            progress.stage="terms";
+            progress.count=(i+1)+"/"+missing.length;
+            await query(missing[i]);
         }
         if(!rows.length)throw Error();
         const escape=v=>v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
@@ -354,16 +398,23 @@
             if(!root)throw Error();
             return (await run(task))+"|";
         }
-        let schedule="", grades="";
+        let schedule="",grades="",scheduleError,gradeError;
         if(root){
-            try{schedule=await run("all");}catch(_){}
-            try{grades=(await run("grades")).slice(4);}catch(_){}
+            try{schedule=await run("all");}catch(e){scheduleError=e;}
+            try{grades=(await run("grades")).slice(4);}catch(e){gradeError=e;}
         }
         if(!grades&&!root&&!huali&&gradeTable)grades=encodeURIComponent(gradeTable.outerHTML);
-        if(!schedule&&!grades)throw Error();
+        if(!schedule&&!grades){
+            if(failureCode(scheduleError))return report("S",scheduleError);
+            if(failureCode(gradeError))return report("G",gradeError);
+            throw Error();
+        }
+        if(!schedule&&failureCode(scheduleError))return report("S",scheduleError,"||"+grades);
+        if(!grades&&failureCode(gradeError))return report("G",gradeError,schedule.slice(3)+"|");
         if(vpn&&schedule&&!grades&&typeof DOMParser!=="undefined")return "cf:"+schedule+"|";
         return (schedule||"ok:|")+"|"+grades;
     }
-    (vpn||(preset&&task==="all")?combined():run(task)).then(value=>state.value=tagged(value),()=>state.value="retry");
+    (vpn||(preset&&task==="all")?combined():run(task)).then(value=>state.value=tagged(value),
+        err=>state.value=report(task==="grades"?"G":"S",err));
     return true;
 })

@@ -363,7 +363,7 @@ public class DesktopApp extends JFrame {
         report(null);
     }
     void report(Feedback.Log log){
-        String version="Windows 1.1.14";
+        String version="Windows 1.1.15";
         String link=log==null?Feedback.link(version):log.link(version);
         String notice=log==null?Feedback.NOTICE:log.preview(version)+Feedback.HELP;
         String[] choices={"写邮件",log==null?"复制邮箱":"复制日志","取消"};
@@ -499,7 +499,7 @@ public class DesktopApp extends JFrame {
         report.add(button("问题反馈",true,this::feedback),"East");
         JPanel middle=panel(new BorderLayout());middle.add(report,"North");page.add(middle);
         JPanel notes=panel(new GridLayout(0,1,5,8));pad(notes,20,0);
-        notes.add(text("课表通   /   Windows  1.1.14",16,ink));
+        notes.add(text("课表通   /   Windows  1.1.15",16,ink));
         notes.add(text("勾选记住登录后，密码由当前 Windows 用户加密保存。退出登录可清除。",14,muted));
         notes.add(text("最小化后仍可提醒，关闭窗口即退出。所有学校均支持上课提醒和降雨提醒。",14,muted));
         page.add(notes,"South");
@@ -685,14 +685,13 @@ public class DesktopApp extends JFrame {
                         try{
                             List<Score> marks=web!=null?web.grades:ScoreParser.parse(client.fetchScores(""));
                             if(marks.stream().noneMatch(s->!s.name.isBlank()&&!s.score.isBlank()&&!s.score.matches("[-—]+")))
-                                throw new IOException("未读取到完整课表和成绩");
+                                throw web!=null?web.failure():new IOException("未读取到完整课表和成绩");
                             scores=marks;
                         }catch(IOException failure){
                             Feedback.record(Feedback.Operation.GRADES,failure);
                             combinedStatus="课表已同步，成绩读取失败，可在问题反馈发送匿名日志。";
                         }
                     }
-                    if(partial&&web!=null)courses=courses.stream().filter(c->ScheduleParser.weekIncluded(c.weeks,target)).toList();
                 }
                 return null;
             }
@@ -736,7 +735,7 @@ public class DesktopApp extends JFrame {
                     if(!vpn&&index==0&&!partial&&!grades)
                         status=combinedStatus!=null?combinedStatus:scores!=null?"课表和成绩已更新":status;
                     if(vpn&&!partial&&result.incomplete()){
-                        Feedback.record(Feedback.Operation.WEB,new IOException("未读取到完整课表和成绩"));
+                        Feedback.record(Feedback.Operation.WEB,result.failure());
                         status+="。可在问题反馈发送匿名日志给开发者。";
                     }
                 }catch(Exception ex){
