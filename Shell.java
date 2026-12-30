@@ -134,7 +134,6 @@ public final class Shell {
                 switch(id){
                 case 0:c.drawRoundRect(-9,-8,9,10,2,2,p);c.drawLines(new float[]{-5,-10,-5,-6,5,-10,5,-6,-9,-3,9,-3,-4,2,-2,2,2,2,4,2,-4,6,-2,6},p);break;
                 case 1:c.drawLines(new float[]{-8,9,9,9,-6,5,-6,-2,0,5,0,-9,6,5,6,-5},p);break;
-                case 2:Path book=new Path();book.moveTo(0,-6);book.quadTo(-5,-9,-10,-7);book.lineTo(-10,7);book.quadTo(-5,5,0,8);book.quadTo(5,5,10,7);book.lineTo(10,-7);book.quadTo(5,-9,0,-6);book.lineTo(0,8);c.drawPath(book,p);break;
                 case 3:for(int i=-6;i<=6;i+=6){int x=i==0?-4:4;c.drawLine(-9,i,x-2,i,p);c.drawCircle(x,i,2,p);c.drawLine(x+2,i,9,i,p);}break;
                 default:c.drawArc(-8,-8,8,8,25,295,false,p);c.drawLines(new float[]{7,-10,7,-5,7,-5,2,-5},p);
                 }
@@ -259,40 +258,28 @@ public final class Shell {
     }
     public static void queryPage(Activity a,View content){
         Shell ui=new Shell(a,isDark(a));
-        boolean scores=content instanceof ScrollView;
-        ViewGroup body=scores?(ViewGroup)((ScrollView)content).getChildAt(0):(ViewGroup)content;
+        ViewGroup body=(ViewGroup)((ScrollView)content).getChildAt(0);
         content.setBackgroundColor(ui.bg);
         ViewGroup header=(ViewGroup)body.getChildAt(0);
         header.setBackgroundColor(ui.bg);header.setElevation(0);
-        ViewGroup line=scores?(ViewGroup)header.getChildAt(0):header;
+        ViewGroup line=(ViewGroup)header.getChildAt(0);
         type((TextView)line.getChildAt(0),15,ui.primary);
         type((TextView)line.getChildAt(1),20,ui.ink);
-        if(scores){
-            type((TextView)line.getChildAt(2),12,ui.primary);
-            ui.style(body.getChildAt(1));
-            Button export=(Button)body.getChildAt(5);
-            export.setBackground(ui.shape(ui.pill,24));export.setTextColor(ui.primary);
-            type((TextView)body.getChildAt(6),13,ui.ink);
-        }else ui.style(line.getChildAt(2));
+        type((TextView)line.getChildAt(2),12,ui.primary);
+        ui.style(body.getChildAt(1));
+        Button export=(Button)body.getChildAt(5);
+        export.setBackground(ui.shape(ui.pill,24));export.setTextColor(ui.primary);
+        type((TextView)body.getChildAt(6),13,ui.ink);
+
         type((TextView)body.getChildAt(2),14,ui.ink);
         type((TextView)body.getChildAt(3),14,ui.primary);
     }
-    public static int badge(String token){
-        switch(token){
-            case "#16A34A":return 0xff14683c;
-            case "#DC2626":return 0xffa52b31;
-            case "#F59E0B":return 0xff884700;
-            case "#6750A4":return Palette.color(token);
-            default:return 0xff565360;
-        }
-    }
-
     View layout(ScrollView scroll){
         LinearLayout root=column(), body=(LinearLayout)scroll.getChildAt(0);
         root.setBackgroundColor(bg);scroll.setBackgroundColor(bg);
         LinearLayout header=(LinearLayout)body.getChildAt(0);
         LinearLayout old=(LinearLayout)header.getChildAt(0);
-        View scores=old.getChildAt(1), work=old.getChildAt(2);
+        View scores=old.getChildAt(1);
         View weather=body.getChildAt(1), terms=body.getChildAt(2), tip=body.getChildAt(3);
         View grid=body.getChildAt(7), notes=body.getChildAt(9);
         LinearLayout settings=(LinearLayout)body.getChildAt(8), filters=column();
@@ -321,12 +308,13 @@ public final class Shell {
         schedule.addView(toggle,-1,dp(44));schedule.addView(filters);
         watchGrid((ViewGroup)grid);schedule.addView(grid);style(filters);style(settings);installAppearance(settings);installFontSize(settings,(ViewGroup)grid);
         installAutoRefresh(settings);
+        UpdateCheck.install(this,settings);
         settings.setBackground(shape(bg,0));settings.setPadding(dp(6),0,dp(6),dp(16));
         type((TextView)notes,13,dark?0xffc9c5d0:0xff565360);notes.setPadding(0,dp(12),0,0);type((TextView)tip,14,primary);
         ((TextView)notes).setText("点按课程可查看详情。为保证提醒准时送达，请允许自启动并将电池策略设为「不限制」。");
         View home=icon(0,"课表",v->{settings.setVisibility(GONE);scroll.smoothScrollTo(0,0);});
         View prefs=icon(3,"设置",v->settings.setVisibility(VISIBLE));
-        for(View item:new View[]{home,icon(1,"成绩",v->scores.performClick()),icon(2,"学习通",v->work.performClick()),prefs})
+        for(View item:new View[]{home,icon(1,"成绩",v->scores.performClick()),prefs})
             nav.addView(item,new LayoutParams(0,-1,1));
         Runnable update=()->{
             boolean edit=settings.getVisibility()==VISIBLE;
@@ -340,11 +328,4 @@ public final class Shell {
         return root;
     }
 }
-
-
-
-
-
-
-
 

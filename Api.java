@@ -18,7 +18,4 @@ class LoginClient {
     native String fetchKbHtml(String sjms,String term,String date);
 }
 class ReminderScheduler { static native int scheduleAll(Context context); }
-class ChaoxingActivity extends android.app.Activity {
-    String sessionUser, sessionPass;
-    native void startLoad();
-}
+

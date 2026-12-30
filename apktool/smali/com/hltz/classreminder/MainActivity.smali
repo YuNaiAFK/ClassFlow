@@ -999,51 +999,6 @@
     .line 182
     invoke-virtual {v9, v11}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
-    .line 184
-    new-instance v4, Landroid/widget/TextView;
-
-    invoke-direct {v4, v0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
-
-    .line 185
-    const-string v7, "\ud83d\udcda \u5b66\u4e60\u901a"
-
-    invoke-virtual {v4, v7}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-
-    .line 186
-    invoke-virtual {v4, v13}, Landroid/widget/TextView;->setTextSize(F)V
-
-    .line 187
-    invoke-virtual {v4, v6}, Landroid/widget/TextView;->setTextColor(I)V
-
-    .line 188
-    invoke-direct {v0, v15}, Lcom/hltz/classreminder/MainActivity;->dp(I)I
-
-    move-result v7
-
-    invoke-direct {v0, v8}, Lcom/hltz/classreminder/MainActivity;->dp(I)I
-
-    move-result v11
-
-    invoke-direct {v0, v15}, Lcom/hltz/classreminder/MainActivity;->dp(I)I
-
-    move-result v12
-
-    invoke-direct {v0, v8}, Lcom/hltz/classreminder/MainActivity;->dp(I)I
-
-    move-result v14
-
-    invoke-virtual {v4, v7, v11, v12, v14}, Landroid/widget/TextView;->setPadding(IIII)V
-
-    .line 189
-    new-instance v7, Lcom/hltz/classreminder/MainActivity$$ExternalSyntheticLambda4;
-
-    invoke-direct {v7, v0}, Lcom/hltz/classreminder/MainActivity$$ExternalSyntheticLambda4;-><init>(Lcom/hltz/classreminder/MainActivity;)V
-
-    invoke-virtual {v4, v7}, Landroid/widget/TextView;->setOnClickListener(Landroid/view/View$OnClickListener;)V
-
-    .line 190
-    invoke-virtual {v9, v4}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-
     .line 192
     new-instance v4, Landroid/widget/TextView;
 
@@ -1153,7 +1108,7 @@
 
     move-result-object v7
 
-    const-string v9, " \u00b7 \u8bfe\u8868 \u00b7 \u63d0\u9192 \u00b7 \u6210\u7ee9 \u00b7 \u5b66\u4e60\u901a"
+    const-string v9, " \u00b7 \u8bfe\u8868 \u00b7 \u63d0\u9192 \u00b7 \u6210\u7ee9"
 
     invoke-virtual {v7, v9}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
@@ -5724,20 +5679,7 @@
     return-void
 .end method
 
-.method synthetic lambda$buildUi$1$com-hltz-classreminder-MainActivity(Landroid/view/View;)V
-    .locals 1
 
-    .line 189
-    new-instance p1, Landroid/content/Intent;
-
-    const-class v0, Lcom/hltz/classreminder/ChaoxingActivity;
-
-    invoke-direct {p1, p0, v0}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
-
-    invoke-virtual {p0, p1}, Lcom/hltz/classreminder/MainActivity;->startActivity(Landroid/content/Intent;)V
-
-    return-void
-.end method
 
 .method synthetic lambda$buildUi$10$com-hltz-classreminder-MainActivity(Landroid/widget/CompoundButton;Z)V
     .locals 5
@@ -6163,6 +6105,7 @@
     .line 101
     return-void
 .end method
+
 
 
 
