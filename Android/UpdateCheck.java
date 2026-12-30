@@ -69,15 +69,27 @@ final class UpdateCheck {
         feedback.addView(report,ui.dp(112),ui.dp(48));
         panel.addView(feedback,6,new LinearLayout.LayoutParams(-1,-2));
         report.setOnClickListener(v->{
-            String link=Feedback.link("Android "+current);
-            new AlertDialog.Builder(a).setTitle("问题反馈").setMessage(Feedback.NOTICE)
+            if(Feedback.latest==null)report(a,null);
+            else new AlertDialog.Builder(a).setTitle("问题反馈")
+                .setItems(new String[]{"最近一次错误日志","普通反馈"},(d,i)->report(a,i==0?Feedback.latest:null)).show();
+        });
+    }
+    static void failure(Activity a,Feedback.Operation op,Throwable error){
+        Feedback.Log log=Feedback.record(op,error);
+        if(log!=null)a.runOnUiThread(()->{
+            if(!a.isFinishing()&&!a.isDestroyed())report(a,log);
+        });
+    }
+    private static void report(Activity a,Feedback.Log log){
+            String v="Android "+version(a);
+            String link=log==null?Feedback.link(v):log.link(v);
+            new AlertDialog.Builder(a).setTitle(log==null?"问题反馈":"操作失败 · 匿名日志").setMessage(log==null?Feedback.NOTICE:log.preview(v)+Feedback.HELP)
                 .setNegativeButton("取消",null)
                 .setNeutralButton("复制链接",(d,i)->copyFeedback(a,link))
                 .setPositiveButton("前往 GitHub",(d,i)->{
                     try{a.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(link)));}
                     catch(ActivityNotFoundException | SecurityException ex){copyFeedback(a,link);}
                 }).show();
-        });
     }
     private static void copyFeedback(Activity a,String link){
         ClipboardManager clipboard=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);

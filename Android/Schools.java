@@ -17,6 +17,12 @@ public final class Schools {
     }
     public static int school(Context c){return selected(prefs(c));}
     static boolean web(Context c){return CampusClient.isWeb(school(c));}
+    public static void syncFailure(Activity host,Exception failure){
+        UpdateCheck.failure(host,Feedback.Operation.SEMESTER,failure);
+    }
+    public static void gradeFailure(ContextWrapper panel,Exception failure){
+        UpdateCheck.failure((Activity)panel.getBaseContext(),Feedback.Operation.GRADES,failure);
+    }
     static void openWeb(Context context){sync((MainActivity)context,null);}
     static void sync(MainActivity host,ScoreFilter filter){
         int school=school(host);
@@ -43,6 +49,7 @@ public final class Schools {
                     host.recreate();
                 });
             }catch(Exception failure){
+                UpdateCheck.failure(host,Feedback.Operation.WEB,failure);
                 host.runOnUiThread(()->{
                     if(!host.isDestroyed())Toast.makeText(host,"未完成网页同步，已保留原数据",Toast.LENGTH_LONG).show();
                 });

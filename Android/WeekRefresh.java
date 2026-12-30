@@ -88,7 +88,7 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
                     if(!user.equals(db.account()) || !term.equals(db.xnxq()))return;
                     List<Course> merged;
                     try{merged=WeekData.merge(db.loadCourses(),page.courses,week,weeks.size());}
-                    catch(IllegalArgumentException e){notice(manual,"周次不匹配，保留原课表");return;}
+                    catch(IllegalArgumentException e){UpdateCheck.failure(a,Feedback.Operation.WEEK,e);notice(manual,"周次不匹配，保留原课表");return;}
                     db.saveCourses(merged);
                     if(screen!=null && !screen.isFinishing())screen.redrawWeek();
                     try{ReminderScheduler.scheduleAll(a.getApplicationContext());}
@@ -98,7 +98,11 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
             }catch(Exception e){
                 a.runOnUiThread(()->{
                     if(ticket!=generation)return;
-                    setBusy(false);notice(manual,"刷新失败，已保留原课表");
+                    setBusy(false);
+                    if(manual)UpdateCheck.failure(a,Feedback.Operation.WEEK,e);
+                    else if(Feedback.record(Feedback.Operation.WEEK,e)!=null)
+                        Toast.makeText(a,"刷新失败，可在设置 → 问题反馈发送匿名日志",Toast.LENGTH_LONG).show();
+                    notice(manual,"刷新失败，已保留原课表");
                 });
             }
         },"week-refresh").start();

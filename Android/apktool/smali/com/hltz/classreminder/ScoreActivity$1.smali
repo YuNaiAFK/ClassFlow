@@ -138,6 +138,10 @@
     :catch_0
     move-exception v0
 
+    iget-object v1, p0, Lcom/hltz/classreminder/ScoreActivity$1;->this$0:Lcom/hltz/classreminder/ScoreActivity;
+
+    invoke-static {v1, v0}, Lcom/hltz/classreminder/Schools;->gradeFailure(Landroid/content/ContextWrapper;Ljava/lang/Exception;)V
+
     .line 316
     invoke-virtual {v0}, Ljava/lang/Exception;->getMessage()Ljava/lang/String;
 

@@ -347,9 +347,20 @@ public class DesktopApp extends JFrame {
         return p;
     }
     void feedback(){
-        String link=Feedback.link("Windows 1.1.6");
+        if(Feedback.latest!=null){
+            int choice=JOptionPane.showOptionDialog(this,"选择反馈内容","问题反馈",-1,-1,null,
+                new String[]{"最近一次错误日志","普通反馈","取消"},"最近一次错误日志");
+            if(choice==0)report(Feedback.latest);
+            if(choice!=1)return;
+        }
+        report(null);
+    }
+    void report(Feedback.Log log){
+        String version="Windows 1.1.7";
+        String link=log==null?Feedback.link(version):log.link(version);
+        String notice=log==null?Feedback.NOTICE:log.preview(version)+Feedback.HELP;
         String[] choices={"前往 GitHub","复制链接","取消"};
-        int answer=JOptionPane.showOptionDialog(this,Feedback.NOTICE,"问题反馈",-1,-1,null,choices,choices[0]);
+        int answer=JOptionPane.showOptionDialog(this,notice,log==null?"问题反馈":"操作失败 · 匿名日志",-1,-1,null,choices,choices[0]);
         if(answer==0){
             try{Desktop.getDesktop().browse(java.net.URI.create(link));return;}
             catch(IOException | UnsupportedOperationException | SecurityException ex){message("无法启动浏览器，请复制反馈链接。");}
@@ -422,7 +433,7 @@ public class DesktopApp extends JFrame {
         report.add(button("问题反馈",true,this::feedback),"East");
         JPanel middle=panel(new BorderLayout());middle.add(report,"North");page.add(middle);
         JPanel notes=panel(new GridLayout(0,1,5,8));pad(notes,20,0);
-        notes.add(text("课表通   /   Windows  1.1.6",16,ink));
+        notes.add(text("课表通   /   Windows  1.1.7",16,ink));
         notes.add(text("勾选记住登录后，密码由当前 Windows 用户加密保存。退出登录可清除。",14,muted));
         notes.add(text("最小化后仍可提醒，关闭窗口即退出。普通上课提醒仅适用于华立及手动课程，降雨提醒支持所有学校。",14,muted));
         page.add(notes,"South");
@@ -503,6 +514,7 @@ public class DesktopApp extends JFrame {
         if(different&&JOptionPane.showConfirmDialog(this,"切换账号成功后，旧账号的课表和成绩将被清除。继续？","更换账号",0)!=0){Arrays.fill(secret,'\0');return;}
         busy=true;spin.start();status="正在连接"+SCHOOLS[index]+"…";draw();
         new SwingWorker<Void,Void>(){
+            Feedback.Operation operation=vpn?Feedback.Operation.WEB:Feedback.Operation.LOGIN;
             String combinedStatus;
             List<Course> courses;List<Score> scores;String term,encrypted="",mode;List<WeekInfo> weeks;ScheduleParser.KbResult page;LocalDate start;
             protected Void doInBackground()throws Exception{
@@ -529,6 +541,7 @@ public class DesktopApp extends JFrame {
                     SwingUtilities.invokeLater(()->{status="请在内置华立教务窗口完成登录，再点击继续。";draw();});
                     web=DesktopWeb.login(grades);
                 }finally{Arrays.fill(secret,'\0');}
+                operation=grades?Feedback.Operation.GRADES:partial?Feedback.Operation.WEEK:Feedback.Operation.SEMESTER;
                 if(grades&&!vpn){
                     scores=ScoreParser.parse(web==null?client.fetchScores(""):web.html);
                     if(scores.stream().noneMatch(s->!s.name.isBlank()&&!s.score.isBlank()))throw new IOException("未识别到有效成绩");
@@ -572,9 +585,14 @@ public class DesktopApp extends JFrame {
                     }
                     status=vpn?combinedStatus:title+"成功"+(keep&&encrypted.isEmpty()?"。网页登录不保存密码。":"");save();
                 }catch(Exception ex){
-                    Throwable cause=ex.getCause();
+                    Throwable cause=ex.getCause()==null?ex:ex.getCause();
+                    Feedback.Log log=Feedback.record(operation,cause);
                     String reason=cause instanceof IOException&&cause.getMessage()!=null&&cause.getMessage().matches("^[\\u4e00-\\u9fa5].{0,60}$")?cause.getMessage():"请检查网络和学校登录方式";
                     status=title+"失败："+reason+"。已保留本地数据。";
+                    if(log!=null){
+                        if(auto)status+=" 可通过问题反馈发送匿名日志。";
+                        else report(log);
+                    }
                 }
                 draw();
             }
