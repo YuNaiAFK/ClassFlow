@@ -43,7 +43,8 @@
     .line 39
     new-instance v0, Ljava/net/URL;
 
-    const-string v1, "https://api.open-meteo.com/v1/forecast?latitude=22.93&longitude=111.58&hourly=precipitation_probability,weathercode&timezone=Asia%2FShanghai&forecast_days=8"
+    invoke-static {}, Lcom/hltz/classreminder/Rain;->hourly()Ljava/lang/String;
+    move-result-object v1
 
     invoke-direct {v0, v1}, Ljava/net/URL;-><init>(Ljava/lang/String;)V
 
@@ -370,160 +371,8 @@
         }
     .end annotation
 
-    .line 107
-    nop
-
-    .line 108
-    new-instance v0, Ljava/net/URL;
-
-    const-string v1, "http://t.weather.itboy.net/api/weather/city/101280901"
-
-    invoke-direct {v0, v1}, Ljava/net/URL;-><init>(Ljava/lang/String;)V
-
-    invoke-virtual {v0}, Ljava/net/URL;->openConnection()Ljava/net/URLConnection;
-
+    invoke-static {}, Lcom/hltz/classreminder/Rain;->daily()Ljava/util/Map;
     move-result-object v0
-
-    check-cast v0, Ljava/net/HttpURLConnection;
-
-    .line 109
-    const/16 v1, 0x1f40
-
-    invoke-virtual {v0, v1}, Ljava/net/HttpURLConnection;->setConnectTimeout(I)V
-
-    .line 110
-    const/16 v1, 0x2ee0
-
-    invoke-virtual {v0, v1}, Ljava/net/HttpURLConnection;->setReadTimeout(I)V
-
-    .line 111
-    const/4 v1, 0x1
-
-    invoke-virtual {v0, v1}, Ljava/net/HttpURLConnection;->setInstanceFollowRedirects(Z)V
-
-    .line 112
-    const-string v1, "User-Agent"
-
-    const-string v2, "Mozilla/5.0 (Android) ClassReminder/3.7"
-
-    invoke-virtual {v0, v1, v2}, Ljava/net/HttpURLConnection;->setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V
-
-    .line 113
-    invoke-static {v0}, Lcom/hltz/classreminder/WeatherClient;->readAll(Ljava/net/HttpURLConnection;)Ljava/lang/String;
-
-    move-result-object v1
-
-    .line 114
-    invoke-virtual {v0}, Ljava/net/HttpURLConnection;->disconnect()V
-
-    .line 116
-    new-instance v0, Ljava/util/HashMap;
-
-    invoke-direct {v0}, Ljava/util/HashMap;-><init>()V
-
-    .line 117
-    if-eqz v1, :cond_6
-
-    invoke-virtual {v1}, Ljava/lang/String;->isEmpty()Z
-
-    move-result v2
-
-    if-eqz v2, :cond_0
-
-    goto :goto_2
-
-    .line 118
-    :cond_0
-    new-instance v2, Lorg/json/JSONObject;
-
-    invoke-direct {v2, v1}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
-
-    .line 119
-    const-string v1, "data"
-
-    invoke-virtual {v2, v1}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
-
-    move-result-object v1
-
-    .line 120
-    if-nez v1, :cond_1
-
-    return-object v0
-
-    .line 121
-    :cond_1
-    const-string v2, "forecast"
-
-    invoke-virtual {v1, v2}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
-
-    move-result-object v1
-
-    .line 122
-    if-nez v1, :cond_2
-
-    return-object v0
-
-    .line 123
-    :cond_2
-    const/4 v2, 0x0
-
-    :goto_0
-    invoke-virtual {v1}, Lorg/json/JSONArray;->length()I
-
-    move-result v3
-
-    if-ge v2, v3, :cond_5
-
-    .line 124
-    invoke-virtual {v1, v2}, Lorg/json/JSONArray;->optJSONObject(I)Lorg/json/JSONObject;
-
-    move-result-object v3
-
-    .line 125
-    if-nez v3, :cond_3
-
-    goto :goto_1
-
-    .line 126
-    :cond_3
-    const-string v4, "ymd"
-
-    const-string v5, ""
-
-    invoke-virtual {v3, v4, v5}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object v4
-
-    .line 127
-    const-string v6, "type"
-
-    invoke-virtual {v3, v6, v5}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object v3
-
-    .line 128
-    invoke-virtual {v4}, Ljava/lang/String;->isEmpty()Z
-
-    move-result v5
-
-    if-nez v5, :cond_4
-
-    invoke-interface {v0, v4, v3}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
-
-    .line 123
-    :cond_4
-    :goto_1
-    add-int/lit8 v2, v2, 0x1
-
-    goto :goto_0
-
-    .line 130
-    :cond_5
-    return-object v0
-
-    .line 117
-    :cond_6
-    :goto_2
     return-object v0
 .end method
 
@@ -605,7 +454,9 @@
 
     invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
 
-    const-string v1, "https://m6436m4ktq.re.qweatherapi.com/v7/weather/24h?location=111.58,22.93&key="
+    const-string v1, "https://m6436m4ktq.re.qweatherapi.com/v7/weather/24h?location="
+    invoke-static {v1}, Lcom/hltz/classreminder/Rain;->qweather(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v1
 
     invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 

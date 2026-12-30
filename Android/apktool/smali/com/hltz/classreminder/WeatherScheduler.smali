@@ -646,7 +646,7 @@
     .line 85
     const/high16 v3, 0xc000000
 
-    invoke-static {v0, v12}, Lcom/hltz/classreminder/AccountPanel;->mark(Landroid/content/Context;Landroid/content/Intent;)V
+    invoke-static {v0, v12}, Lcom/hltz/classreminder/Rain;->mark(Landroid/content/Context;Landroid/content/Intent;)V
     invoke-static {v0, v2, v12, v3}, Landroid/app/PendingIntent;->getBroadcast(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;
 
     move-result-object v2

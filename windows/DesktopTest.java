@@ -44,7 +44,19 @@ class DesktopTest {
                 a.services.forecast=Services.parseWeather("{hourly:{time:['"+db.start+"T09:00'],precipitation_probability:[70]}}");
                 assert a.services.due(time.minusMinutes(1)).size()==1;
                 assert a.services.due(time).size()==1&&a.services.due(time).isEmpty();
+                Course sample=db.local.removeFirst();db.remote.add(sample);
+                for(int i=0;i<5;i++){
+                    db.put("school",i);a.services.sent.clear();
+                    assert a.services.place()==WeatherPlace.values()[i];
+                    assert a.services.due(time.minusMinutes(40)).size()==1;
+                    assert a.services.due(time.minusMinutes(40)).isEmpty();
+                }
+                db.put("rainPlace",WeatherPlace.choice(6));
+                assert a.services.place()==WeatherPlace.CHAOHU;
+                db.put("rainPlace","");db.put("school",0);
+                db.remote.clear();db.local.addFirst(sample);a.services.sent.clear();
                 db.put("rain",false);
+                assert a.services.due(time.minusMinutes(40)).isEmpty();
                 find(a,"周日").doClick();assert new Planner(file).days()==63;
                 find(a,"周日").doClick();assert db.days()==127;
                 a.setSize(1100,720);a.addNotify();shot(a,dir.resolve("week.png"));

@@ -113,7 +113,7 @@ final class Services {
                 checking=false;
                 try{
                     Release r=get();if(r==null)throw new IOException();
-                    if(java.lang.module.ModuleDescriptor.Version.parse(r.version).compareTo(java.lang.module.ModuleDescriptor.Version.parse("1.1.4"))<=0){
+                    if(java.lang.module.ModuleDescriptor.Version.parse(r.version).compareTo(java.lang.module.ModuleDescriptor.Version.parse("1.1.5"))<=0){
                         if(manual)app.message("当前已是最新版本。");return;
                     }
                     if(JOptionPane.showConfirmDialog(app,"Windows "+r.version+" 正式版可用。现在下载单文件 EXE？","课表通更新",0)==0)download(r);
@@ -188,9 +188,9 @@ final class Services {
         else return;
         retry=0;forecast=Map.of();app.save();app.draw();
     }
-    static Map<LocalDateTime,Integer> qweather(String host,String encrypted)throws Exception{
+    static Map<LocalDateTime,Integer> qweather(String host,String encrypted,WeatherPlace place)throws Exception{
         if(!host.matches("[a-z0-9-]+(\\.[a-z0-9-]+)?\\.qweatherapi\\.com"))throw new IOException();
-        HttpRequest req=HttpRequest.newBuilder(URI.create("https://"+host+"/v7/weather/24h?location=111.58,22.93"))
+        HttpRequest req=HttpRequest.newBuilder(URI.create("https://"+host+"/v7/weather/24h?location="+place.qweather()))
             .timeout(Duration.ofSeconds(15)).header("X-QW-Api-Key",new String(unlock(encrypted))).build();
         try(var client=HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build()){
             var response=client.send(req,HttpResponse.BodyHandlers.ofByteArray());
@@ -206,13 +206,22 @@ final class Services {
         }
     }
     String weatherSource="Open-Meteo";
+    WeatherPlace place(){return WeatherPlace.resolve(db.count("school"),db.get("rainPlace"));}
+    WeatherPlace forecastPlace;
+    void resetForecast(){
+        retry=0;forecast=Map.of();forecastPlace=place();
+        sent.removeIf(k->k.startsWith("rain"));
+        if("true".equals(db.get("rain")))weather();
+    }
     String outlook(){
         var h=LocalDateTime.now().withMinute(0).withSecond(0).withNano(0);
         int peak=-1;
         for(int n=0;n<6;n++)peak=Math.max(peak,forecast.getOrDefault(h.plusHours(n),-1));
-        return peak<0?"华立校区 · 暂无降雨预报":"华立校区  ·  未来 6 小时最高降雨概率 "+peak+"%    /    "+weatherSource;
+        return place().city+(peak<0?" · 暂无降雨预报":" · 未来 6 小时最高降雨概率 "+peak+"%    /    "+weatherSource);
     }
     void weather(){
+        WeatherPlace location=place();
+        if(forecastPlace!=location){forecastPlace=location;forecast=Map.of();retry=0;}
         if(System.currentTimeMillis()<retry)return;
         retry=System.currentTimeMillis()+3600000;
         String host=db.get("weatherHost"),key=db.get("weatherKey");
@@ -220,11 +229,11 @@ final class Services {
             String source="Open-Meteo";
             protected Map<LocalDateTime,Integer> doInBackground()throws Exception{
                 if(!host.isBlank())try{
-                    var data=qweather(host,key);source="和风天气";return data;
+                    var data=qweather(host,key,location);source="和风天气";return data;
                 }catch(Exception ignored){}
-                return parseWeather(json("https://api.open-meteo.com/v1/forecast?latitude=22.93&longitude=111.58&hourly=precipitation_probability&timezone=Asia%2FShanghai&forecast_days=2"));
+                return parseWeather(json(location.open()+"&hourly=precipitation_probability&timezone=Asia%2FShanghai&forecast_days=2"));
             }
-            protected void done(){try{if(key.equals(db.get("weatherKey"))){forecast=get();weatherSource=source;if(app.tab==0)app.draw();}}catch(Exception e){retry=System.currentTimeMillis()+300000;}}
+            protected void done(){try{if(location==place()&&key.equals(db.get("weatherKey"))){forecast=get();weatherSource=source;if(app.tab==0)app.draw();}}catch(Exception e){retry=System.currentTimeMillis()+300000;}}
         }.execute();
     }
     String time(int slot){
@@ -242,11 +251,11 @@ final class Services {
             long seconds=Duration.between(now,time).getSeconds();
             if(seconds<=0||seconds>7200)continue;
             for(Course c:db.at(w,day,2*i+1)){
-                if(c.startSection<2*i+1||(db.count("school")!=0&&db.remote.contains(c)))continue;
+                if(c.startSection<2*i+1)continue;
                 String key=time+c.name+c.room;
                 String info=time(i)+"  "+c.name+"  "+c.room;
-                if(db.on("remind")&&seconds<=lead*60&&sent.add(key))result.add(info);
-                if(seconds<=3600&&db.get("rain").equals("true")&&db.count("school")==0){
+                if((db.count("school")==0||db.local.contains(c))&&db.on("remind")&&seconds<=lead*60&&sent.add(key))result.add(info);
+                if(seconds<=3600&&db.get("rain").equals("true")){
                     int chance=0;
                     for(var h=time.withMinute(0);h.isBefore(time.plusMinutes(90));h=h.plusHours(1))
                         chance=Math.max(chance,forecast.getOrDefault(h,0));
@@ -262,7 +271,7 @@ final class Services {
             if(app.week!=0)app.week=db.preferred();
             today=now.toLocalDate();sent.clear();app.draw();
         }
-        if(db.get("rain").equals("true")&&db.count("school")==0)weather();
+        if(db.get("rain").equals("true"))weather();
         var alerts=due(now);
         if(!alerts.isEmpty()){
             String msg=String.join("\n",alerts);

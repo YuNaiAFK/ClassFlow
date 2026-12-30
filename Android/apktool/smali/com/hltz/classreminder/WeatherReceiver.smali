@@ -21,7 +21,7 @@
 # virtual methods
 .method public onReceive(Landroid/content/Context;Landroid/content/Intent;)V
     .locals 10
-    invoke-static {p1, p2}, Lcom/hltz/classreminder/AccountPanel;->accept(Landroid/content/Context;Landroid/content/Intent;)Z
+    invoke-static {p1, p2}, Lcom/hltz/classreminder/Rain;->accept(Landroid/content/Context;Landroid/content/Intent;)Z
     move-result v0
     if-nez v0, :active_alarm
     return-void

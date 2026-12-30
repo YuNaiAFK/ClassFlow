@@ -5553,8 +5553,16 @@
 
     invoke-virtual {p1, p2}, Lcom/hltz/classreminder/Store;->setWeatherEnabled(Z)V
 
+    if-eqz p2, :rain_off
+    new-instance p1, Lcom/hltz/classreminder/MainActivity$1;
+    invoke-direct {p1, p0}, Lcom/hltz/classreminder/MainActivity$1;-><init>(Lcom/hltz/classreminder/MainActivity;)V
+    new-instance p2, Ljava/lang/Thread;
+    invoke-direct {p2, p1}, Ljava/lang/Thread;-><init>(Ljava/lang/Runnable;)V
+    invoke-virtual {p2}, Ljava/lang/Thread;->start()V
+    goto :cond_0
+
+    :rain_off
     .line 249
-    if-nez p2, :cond_0
 
     iget-object p1, p0, Lcom/hltz/classreminder/MainActivity;->tvWeather:Landroid/widget/TextView;
 

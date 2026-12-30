@@ -14,13 +14,13 @@ if(!(Test-Path $html)){
     Copy-Item "$t/jsoup.jar" $html
 }
 javac --release 8 -Xlint:-options -encoding UTF-8 -cp $lib -d "$t/api" "$j/Course.java" "$j/WeekInfo.java" "$j/ScheduleParser.java"
-javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$lib;$t/api;$html" -d "$t/classes" Api.java HualiWeb.java "$j/WebResult.java" "$j/Feedback.java" AccountPanel.java Schools.java "$j/CampusClient.java" SchoolClient.java Shell.java Tabs.java WeekData.java WeekRefresh.java Releases.java UpdateCheck.java ApkTransfer.java DownloadActivity.java UpdateProvider.java "$j/Score.java" "$j/ScoreParser.java" "$j/ScoreTerms.java" ScoreFilter.java "$j/ScoreStats.java" ScoreSnapshot.java
+javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$lib;$t/api;$html" -d "$t/classes" Api.java Rain.java "$j/WeatherPlace.java" HualiWeb.java "$j/WebResult.java" "$j/Feedback.java" AccountPanel.java Schools.java "$j/CampusClient.java" SchoolClient.java Shell.java Tabs.java WeekData.java WeekRefresh.java Releases.java UpdateCheck.java ApkTransfer.java DownloadActivity.java UpdateProvider.java "$j/Score.java" "$j/ScoreParser.java" "$j/ScoreTerms.java" ScoreFilter.java "$j/ScoreStats.java" ScoreSnapshot.java
 javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$html;$t/api;$t/classes" -d "$t/tests" WeekTest.java "$j/ScoreTest.java" "$j/SchoolTest.java" "$j/FeedbackTest.java"
 java -ea -cp "$html;$t/api;$t/classes;$t/tests" com.hltz.classreminder.WeekTest
 java -ea -cp "$html;$t/api;$t/classes;$t/tests" com.hltz.classreminder.ScoreTest
 java -ea -cp "$html;$t/api;$t/classes;$t/tests" com.hltz.classreminder.SchoolTest
 java -ea -cp "$html;$t/api;$t/classes;$t/tests" com.hltz.classreminder.FeedbackTest
-foreach($stub in "ScoreActivity","MainActivity","Store","ReminderScheduler","LoginClient"){
+foreach($stub in "ScoreActivity","MainActivity","Store","ReminderScheduler","WeatherClient","WeatherScheduler","LoginClient"){
     Move-Item -LiteralPath "$t/classes/com/hltz/classreminder/$stub.class" -Destination "$t/api/com/hltz/classreminder/"
 }
 jar cf "$t/shell.jar" -C "$t/classes" .

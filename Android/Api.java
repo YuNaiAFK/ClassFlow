@@ -25,6 +25,8 @@ class LoginClient {
     native String login(String account,String password) throws java.io.IOException;
     native String fetchKbHtml(String sjms,String term,String date);
 }
+class WeatherClient { native java.util.Map<String,Integer> fetchHourlyProb(); }
+class WeatherScheduler { static native int scheduleAll(Context context,java.util.Map<String,Integer> data); }
 class ReminderScheduler { static native int scheduleAll(Context context); }
 
 class ScoreActivity extends android.content.ContextWrapper {

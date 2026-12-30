@@ -199,7 +199,7 @@ public class DesktopApp extends JFrame {
             b.setToolTipText("显示或隐藏"+DAYS[i]);days.add(b);
         }
         options.add(days);
-        if(db.get("rain").equals("true")&&db.count("school")==0)options.add(text(services.outlook(),13,muted),"South");page.add(options,"North");
+        if(db.get("rain").equals("true"))options.add(text(services.outlook(),13,muted),"South");page.add(options,"North");
         JPanel grid=card(paper,24);grid.setLayout(new GridLayout(0,Integer.bitCount(mask)+1,5,5));pad(grid,9,9);
         JLabel mark=text("节次",13,muted);mark.setHorizontalAlignment(0);grid.add(mark);
         for(int d=0;d<7;d++){
@@ -347,7 +347,7 @@ public class DesktopApp extends JFrame {
         return p;
     }
     void feedback(){
-        String link=Feedback.link("Windows 1.1.4");
+        String link=Feedback.link("Windows 1.1.5");
         String[] choices={"前往 GitHub","复制链接","取消"};
         int answer=JOptionPane.showOptionDialog(this,Feedback.NOTICE,"问题反馈",-1,-1,null,choices,choices[0]);
         if(answer==0){
@@ -381,11 +381,18 @@ public class DesktopApp extends JFrame {
         JPanel font=panel(new BorderLayout());font.add(size);font.add(button("恢复默认",false,()->size.setValue(14)),"East");
         JSpinner lead=new JSpinner(new SpinnerNumberModel(db.count("lead")==0?20:db.count("lead"),1,120,1));
         lead.addChangeListener(e->{db.put("lead",lead.getValue());save();});
-        JCheckBox rain=toggle("华立降雨提醒 · 提前 60 分钟","rain");rain.setEnabled(db.count("school")==0);
+        JCheckBox rain=toggle("降雨提醒 · 提前 60 分钟","rain");
+        JComboBox<String> places=new JComboBox<>(WeatherPlace.options(db.count("school")));
+        places.setSelectedIndex(db.get("rainPlace").isEmpty()?0:services.place().ordinal()+1);
+        places.addActionListener(e->{
+            db.put("rainPlace",WeatherPlace.choice(places.getSelectedIndex()));save();
+            services.resetForecast();
+        });
         JPanel fields=form("外观（即时生效）",modes,"课表字号",font,
             toggle("周末自动显示下一周","weekend"),toggle("打开时自动刷新课表","refresh"),
             toggle("上课提醒 · 提前分钟数","remind"),lead,
-            rain,button("降雨数据源  ·  "+(db.get("weatherHost").isEmpty()?"Open-Meteo":"和风天气"),false,services::weatherSettings),
+            rain,places,
+            "天气位置按城市估算，可手动选择",button("降雨数据源  ·  "+(db.get("weatherHost").isEmpty()?"Open-Meteo":"和风天气"),false,services::weatherSettings),
             toggle("启动时检查正式版更新","updates"),button("检查更新",false,()->services.updates(true)),
             db.get("password").isEmpty()?"教务账号":"已登录 · "+SCHOOLS[db.count("school")],button("同步整学期课表",false,()->sync(false)),"第一周的星期一（年-月-日）",monday,"本机数据",button("打开数据文件夹",false,()->{
             try{Files.createDirectories(db.file.getParent());Desktop.getDesktop().open(db.file.getParent().toFile());}
@@ -403,7 +410,7 @@ public class DesktopApp extends JFrame {
         }));
         JButton clear=button(db.get("password").isEmpty()?"清除教务数据":"退出登录",false,()->{
             if(JOptionPane.showConfirmDialog(this,"清除已同步的课表、成绩和账号？手动添加的课程会保留。","清除教务数据",0)==0){
-                db.clear();filter=0;save();status="已清除教务数据";draw();
+                db.clear();services.resetForecast();filter=0;save();status="已清除教务数据";draw();
             }
         });clear.setEnabled(!busy);buttons.add(clear);
         if(!db.get("password").isEmpty())buttons.add(button("仅忘记密码",false,()->{
@@ -415,9 +422,9 @@ public class DesktopApp extends JFrame {
         report.add(button("问题反馈",true,this::feedback),"East");
         JPanel middle=panel(new BorderLayout());middle.add(report,"North");page.add(middle);
         JPanel notes=panel(new GridLayout(0,1,5,8));pad(notes,20,0);
-        notes.add(text("课表通   /   Windows  1.1.4",16,ink));
+        notes.add(text("课表通   /   Windows  1.1.5",16,ink));
         notes.add(text("勾选记住登录后，密码由当前 Windows 用户加密保存。退出登录可清除。",14,muted));
-        notes.add(text("最小化后仍可提醒，关闭窗口即退出。提醒按华立节次时间，仅适用于华立及手动课程。",14,muted));
+        notes.add(text("最小化后仍可提醒，关闭窗口即退出。普通上课提醒仅适用于华立及手动课程，降雨提醒支持所有学校。",14,muted));
         page.add(notes,"South");
         JPanel wrap=panel(new BorderLayout());JScrollPane sc=new JScrollPane(page);
         sc.getViewport().setBackground(bg);sc.setBorder(null);sc.getVerticalScrollBar().setUnitIncrement(24);wrap.add(sc);
@@ -544,7 +551,7 @@ public class DesktopApp extends JFrame {
                     if(different){db.clear();filter=0;}
                     if(partial&&!vpn)courses=WeekData.merge(db.remote,courses,target,weeks.size());
                     db.put("password",encrypted);
-                    db.put("school",index);db.put("owner",id);
+                    db.put("school",index);if(services.forecastPlace!=services.place())services.resetForecast();db.put("owner",id);
                     String now=LocalDateTime.now().format(DateTimeFormatter.ofPattern("MM-dd HH:mm"));
                     if(scores!=null){db.scores=new ArrayList<>(scores);filter=0;db.put("scoreDate",now);}
                     if(courses!=null){

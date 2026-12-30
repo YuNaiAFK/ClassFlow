@@ -4,8 +4,8 @@
 
 | 平台 | 下載正式版 | 安裝方式 |
 | --- | --- | --- |
-| Android 7.0 以上 | [v4.2.12 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.12/ClassFlow-4.2.12.apk) | 開啟 APK，依系統提示安裝。 |
-| Windows x64 | [v1.1.4 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.4/ClassFlow-Windows-1.1.4-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
+| Android 7.0 以上 | [v4.2.13 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.13/ClassFlow-4.2.13.apk) | 開啟 APK，依系統提示安裝。 |
+| Windows x64 | [v1.1.5 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.5/ClassFlow-Windows-1.1.5-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
 
 [介面預覽](#介面預覽) · [支援學校](#支援學校) · [第一次使用](#第一次使用) · [常見問題](#常見問題) · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues) · [開發與建置](#開發與建置)
 
@@ -62,7 +62,7 @@
 - **自動更新**：預設開啟，啟動程式或切回前景時會嘗試更新。週末若還有下一週，預設先顯示下週。這兩項功能可分別關閉。
 - **調整外觀**：預設跟隨系統，也可指定淺色或深色。Android 12 以上支援動態配色。課表字級預設為 14，可調整至 10–22，列高會隨之調整。
 - **上課提醒**：華立課程預設提前 20 分鐘通知。Windows 的手動課程也支援提醒，可提前 1–120 分鐘。
-- **Windows 降雨提醒**：華立校區可另行開啟。上課時段降雨機率達 50% 時，程式會提前一小時提醒帶傘。預報來自 [Open-Meteo](https://open-meteo.com/)，也可設定個人的和風天氣 API Host 與金鑰。
+- **降雨提醒**：兩個平台皆支援所有學校。天氣位置預設跟隨學校，也可在設定中手動選擇城市，跨校區時請確認位置。上課時段降雨機率達 50% 時，程式會提前一小時提醒帶傘。預報來自 [Open-Meteo](https://open-meteo.com/)，也可設定個人的和風天氣 API Host 與金鑰。
 
 ## 成績與匯出
 

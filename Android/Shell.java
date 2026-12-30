@@ -12,7 +12,7 @@ public final class Shell {
     public static final class Palette extends android.app.Application {
         private static android.content.res.Resources resources;
         @Override public void onCreate(){
-            super.onCreate();
+            super.onCreate();Rain.init(this);
             resources=getResources();
             registerActivityLifecycleCallbacks(WeekRefresh.instance);
         }
@@ -342,8 +342,9 @@ public final class Shell {
         settings.addView(weekend,3,new LayoutParams(-1,-2));
         settings.setBackground(shape(bg,0));settings.setPadding(dp(6),0,dp(6),dp(16));
         type((TextView)notes,13,dark?0xffc9c5d0:0xff565360);notes.setPadding(0,dp(12),0,0);type((TextView)tip,14,primary);
-        ((TextView)notes).setText(Schools.school(a)!=0?"点按课程可查看详情。暂不支持本校课程提醒。":"点按课程可查看详情。为保证提醒准时送达，请允许自启动并将电池策略设为「不限制」。");
+        ((TextView)notes).setText(Schools.school(a)!=0?"点按课程可查看详情。降雨提醒可在设置中开启，普通上课提醒暂不支持。":"点按课程可查看详情。为保证提醒准时送达，请允许自启动并将电池策略设为「不限制」。");
         ((MainActivity)a).accountPanel=new AccountPanel(this,settings);
+        Rain.install(this,settings);
         if(Schools.web(a)&&new Store(a).loadCourses().isEmpty()){
             schedule.setVisibility(GONE);notes.setVisibility(GONE);body.addView(webPage(),0);
         }
