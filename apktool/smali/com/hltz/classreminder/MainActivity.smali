@@ -672,6 +672,8 @@
 
     .line 136
     move-object/from16 v0, p0
+    iget-object v1, v0, Lcom/hltz/classreminder/MainActivity;->dayVisible:[Z
+    invoke-static {v0, v1}, Lcom/hltz/classreminder/Shell;->restoreDays(Landroid/app/Activity;[Z)V
 
     new-instance v1, Landroid/widget/ScrollView;
 
@@ -5776,6 +5778,7 @@
     iget-object p2, p0, Lcom/hltz/classreminder/MainActivity;->dayVisible:[Z
 
     aput-boolean p3, p2, p1
+    invoke-static {p0, p1, p3}, Lcom/hltz/classreminder/Shell;->saveDay(Landroid/app/Activity;IZ)V
 
     .line 389
     invoke-direct {p0}, Lcom/hltz/classreminder/MainActivity;->renderGrid()V

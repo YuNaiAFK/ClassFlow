@@ -161,6 +161,12 @@ public final class Shell {
     int fontSp;
     int scaled(int base){return Math.max(9,Math.round(base*fontSp/14f));}
 
+    public static void restoreDays(Activity a,boolean[] days){
+        for(int i=0;i<days.length;i++)days[i]=appearance(a).getBoolean("visibleDay."+i,true);
+    }
+    public static void saveDay(Activity a,int day,boolean visible){
+        appearance(a).edit().putBoolean("visibleDay."+day,visible).apply();
+    }
     View daySelector(LinearLayout groups){
         LinearLayout strip=new LinearLayout(a);
         int[][] states={{-android.R.attr.state_enabled},{android.R.attr.state_checked},{}};
