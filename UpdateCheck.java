@@ -93,7 +93,7 @@ final class UpdateCheck {
     private static void show(Activity a,Releases latest){
         if(prompt!=null)return;
         prompt=new AlertDialog.Builder(a)
-            .setTitle("发现新版本 "+latest.version+(latest.preview?"（测试版）":""))
+            .setTitle("发现新版本 "+latest.version)
             .setMessage("当前版本 "+version(a)+"\n\n"+latest.notes)
             .setNegativeButton("稍后",null)
             .setPositiveButton("立即下载",(d,i)->DownloadActivity.launch(a,latest)).create();
