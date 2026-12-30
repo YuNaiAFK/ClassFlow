@@ -57,6 +57,9 @@ class DesktopTest {
                 schools.setSelectedIndex(CampusClient.NEPU);assert !campus.isVisible();
                 assert user.getText().isEmpty()&&pass.getPassword().length==0&&!pass.getParent().isVisible();
                 assert schools.getSelectedItem().toString().contains("东北石油大学");
+                schools.setSelectedIndex(CampusClient.HFZY);
+                assert schools.getSelectedItem().toString().contains("合肥职业技术学院");
+                assert !campus.isVisible()&&!pass.getParent().isVisible()&&!a.remember.isVisible();
                 schools.setSelectedIndex(0);assert pass.getParent().isVisible();
                 find(a,"›").doClick();assert a.week==5;
                 find(a,"成绩查询").doClick();assert a.tab==1;shot(a,dir.resolve("scores.png"));

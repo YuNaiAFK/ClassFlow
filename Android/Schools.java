@@ -8,23 +8,24 @@ import java.util.*;
 
 public final class Schools {
     static final String HSTC="hstc", ORIGINAL="hltz", LAN="campus122";
-    static final String[] IDS={ORIGINAL,HSTC,LAN,"nepu"};
-    static final String[] NAMES={"华立教务 · www.hltz.net","韩山师范学院 · jwgl.hstc.edu.cn","广州东华职业学院 · 10.10.0.122","东北石油大学 · WebVPN"};
+    static final String[] IDS={ORIGINAL,HSTC,LAN,"nepu","hfzy"};
+    static final String[] NAMES={"华立教务 · www.hltz.net","韩山师范学院 · jwgl.hstc.edu.cn","广州东华职业学院 · 10.10.0.122","东北石油大学 · WebVPN","合肥职业技术学院 · WebVPN"};
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("class_reminder",0);}
     static int selected(SharedPreferences p){
         String id=p.getString("school",ORIGINAL);
         return Math.max(0,Arrays.asList(IDS).indexOf(id));
     }
     public static int school(Context c){return selected(prefs(c));}
-    static boolean web(Context c){return school(c)==CampusClient.NEPU;}
+    static boolean web(Context c){return CampusClient.isWeb(school(c));}
     static void openWeb(Context c){
-        try{c.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(CampusClient.WEBVPN)));}
+        String url=CampusClient.portal(school(c));
+        try{c.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)));}
         catch(ActivityNotFoundException | SecurityException ex){
-            Toast.makeText(c,"请在浏览器打开 "+CampusClient.WEBVPN,Toast.LENGTH_LONG).show();
+            Toast.makeText(c,"请在浏览器打开 "+url,Toast.LENGTH_LONG).show();
         }
     }
     static Button webButton(Shell ui){
-        Button b=new Button(ui.a);ui.style(b);b.setText("打开东北石油大学 WebVPN");
+        Button b=new Button(ui.a);ui.style(b);b.setText("打开"+NAMES[school(ui.a)]);
         b.setOnClickListener(v->openWeb(ui.a));return b;
     }
     static String owner(SharedPreferences p){

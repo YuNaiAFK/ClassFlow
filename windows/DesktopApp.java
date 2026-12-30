@@ -15,7 +15,7 @@ import java.util.List;
 
 public class DesktopApp extends JFrame {
     static final String[] DAYS={"周一","周二","周三","周四","周五","周六","周日"};
-    static final String[] SCHOOLS={"华立教务","韩山师范学院","广州东华职业学院","东北石油大学 · WebVPN"};
+    static final String[] SCHOOLS={"华立教务","韩山师范学院","广州东华职业学院","东北石油大学 · WebVPN","合肥职业技术学院 · WebVPN"};
     static final String[] NAV={"我的课表","成绩查询","偏好设置"};
     static final DateTimeFormatter DATE=DateTimeFormatter.ofPattern("MM.dd");
     static final Font FONT=new Font("Microsoft YaHei UI",0,14);
@@ -347,7 +347,7 @@ public class DesktopApp extends JFrame {
         return p;
     }
     void feedback(){
-        String link=Feedback.link("Windows 1.1.1");
+        String link=Feedback.link("Windows 1.1.2");
         String[] choices={"前往 GitHub","复制链接","取消"};
         int answer=JOptionPane.showOptionDialog(this,Feedback.NOTICE,"问题反馈",-1,-1,null,choices,choices[0]);
         if(answer==0){
@@ -415,7 +415,7 @@ public class DesktopApp extends JFrame {
         report.add(button("问题反馈",true,this::feedback),"East");
         JPanel middle=panel(new BorderLayout());middle.add(report,"North");page.add(middle);
         JPanel notes=panel(new GridLayout(0,1,5,8));pad(notes,20,0);
-        notes.add(text("课表通   /   Windows  1.1.1",16,ink));
+        notes.add(text("课表通   /   Windows  1.1.2",16,ink));
         notes.add(text("勾选记住登录后，密码由当前 Windows 用户加密保存。退出登录可清除。",14,muted));
         notes.add(text("最小化后仍可提醒，关闭窗口即退出。提醒按华立节次时间，仅适用于华立及手动课程。",14,muted));
         page.add(notes,"South");
@@ -430,7 +430,7 @@ public class DesktopApp extends JFrame {
         CardLayout cards=new CardLayout();JPanel center=panel(cards);
         center.add(fields,"account");
         JPanel web=card(tint,14);pad(web,10,12);
-        web.add(text("webvpn.nepu.edu.cn",15,accent),"North");
+        JLabel domain=text("",15,accent);web.add(domain,"North");
         web.add(text("在浏览器中完成校方认证。如有扫码选项，请本人扫码。",13,ink));
         center.add(web,"web");login.add(center);
         JLabel hint=text("",13,muted);
@@ -449,14 +449,16 @@ public class DesktopApp extends JFrame {
         remember=new JCheckBox("记住登录，允许自动刷新（仅限个人电脑）");footer.add(remember);footer.add(hint,"North");footer.add(campus,"South");login.add(footer,"South");
         Runnable update=()->{
             int index=school.getSelectedIndex();
-            campus.setVisible(index==1);remember.setVisible(index!=CampusClient.NEPU);
+            boolean portal=CampusClient.isWeb(index);
+            domain.setText(portal?java.net.URI.create(CampusClient.portal(index)).getAuthority():"");
+            campus.setVisible(index==1);remember.setVisible(!portal);
             Window popup=SwingUtilities.getWindowAncestor(login);
             if(popup instanceof JDialog)popup.pack();
-            cards.show(center,index==CampusClient.NEPU?"web":"account");
+            cards.show(center,portal?"web":"account");
             hint.setText(switch(index){
                 case 0->"仅通过学校 HTTPS 站点登录。";
                 case 1->"下方可扫码登录智慧韩园，仅供网页查看，不会自动同步。";
-                case CampusClient.NEPU->"点击确定打开 WebVPN。暂不支持自动同步课表和成绩。";
+                case CampusClient.NEPU,CampusClient.HFZY->"点击确定打开 WebVPN。暂不支持自动同步课表和成绩。";
                 default->"请连接东华校园网。若无 HTTPS 登录页，无法同步。";
             });
         };
@@ -479,9 +481,10 @@ public class DesktopApp extends JFrame {
         if(partial&&date.isBlank()){if(!auto)message("请先同步整学期课表，并选择校历范围内的周次。");return;}
         if(stored.isBlank()){
         if(JOptionPane.showConfirmDialog(this,login,title,2,-1)!=0)return;
-        if(school.getSelectedIndex()==CampusClient.NEPU){
-            try{Desktop.getDesktop().browse(java.net.URI.create(CampusClient.WEBVPN));}
-            catch(IOException | UnsupportedOperationException | SecurityException e){message("请在浏览器打开 "+CampusClient.WEBVPN);}
+        if(CampusClient.isWeb(school.getSelectedIndex())){
+            String url=CampusClient.portal(school.getSelectedIndex());
+            try{Desktop.getDesktop().browse(java.net.URI.create(url));}
+            catch(IOException | UnsupportedOperationException | SecurityException e){message("请在浏览器打开 "+url);}
             return;
         }
         }
