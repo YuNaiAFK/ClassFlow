@@ -347,7 +347,7 @@ public class DesktopApp extends JFrame {
         return p;
     }
     void feedback(){
-        String link=Feedback.link("Windows 1.1.5");
+        String link=Feedback.link("Windows 1.1.6");
         String[] choices={"前往 GitHub","复制链接","取消"};
         int answer=JOptionPane.showOptionDialog(this,Feedback.NOTICE,"问题反馈",-1,-1,null,choices,choices[0]);
         if(answer==0){
@@ -422,7 +422,7 @@ public class DesktopApp extends JFrame {
         report.add(button("问题反馈",true,this::feedback),"East");
         JPanel middle=panel(new BorderLayout());middle.add(report,"North");page.add(middle);
         JPanel notes=panel(new GridLayout(0,1,5,8));pad(notes,20,0);
-        notes.add(text("课表通   /   Windows  1.1.5",16,ink));
+        notes.add(text("课表通   /   Windows  1.1.6",16,ink));
         notes.add(text("勾选记住登录后，密码由当前 Windows 用户加密保存。退出登录可清除。",14,muted));
         notes.add(text("最小化后仍可提醒，关闭窗口即退出。普通上课提醒仅适用于华立及手动课程，降雨提醒支持所有学校。",14,muted));
         page.add(notes,"South");
@@ -517,6 +517,10 @@ public class DesktopApp extends JFrame {
                 else try{
                     client.login(id,new String(secret));
                     if(keep)encrypted=stored.isEmpty()?Services.protect(new String(secret)):stored;
+                }
+                catch(CampusClient.TableLogin site){
+                    if(auto)throw new IOException("乘方教务需要手动网页登录");
+                    web=DesktopWeb.tables(index,site.home,grades);
                 }
                 catch(CampusClient.VerificationRequired challenge){
                     Arrays.fill(secret,'\0');

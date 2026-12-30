@@ -12,6 +12,8 @@ public class SchoolTest {
         catch(CampusClient.VerificationRequired expected){}
     }
     public static void main(String[] args)throws Exception{
+        assert CampusClient.isTablePortal("<title>乘方教学服务系统</title>");
+        assert !CampusClient.isTablePortal("<script>let s='乘方教务'</script>强智教务系统");
         String field="<input required name='RANDOMCODE'>";
         String passive="<!--"+field+"--><script>function check(){alert('请输入验证码')}</script>"
             +"<div style='display: none !important'>"+field+"验证码错误</div>"

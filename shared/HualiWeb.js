@@ -1,13 +1,116 @@
 // WebVPN: observe same-origin academic pages after user authentication.
  // Huali: only run after the user clicks Continue.
 // Use the browser's own session, never pass cookies or form values to native code.
-(function(task, school) {
+(function(task, school, tableLogin) {
+    // Chengfang: use rendered academic tables, not guessed API paths.
+    // Only transport mapped academic fields, never the source document.
+    function readTables(docs){
+        const clean=v=>String(v||"").replace(/[<>|]/g,"").trim().slice(0,200);
+        const value=e=>clean(e.innerText||e.textContent);
+        const date=d=>d.toISOString().slice(0,10);
+        const day=n=>Number(n)||" 一二三四五六日天".indexOf(n);
+        const lessons=[],marks=[];
+        let term,start,identified=!!tableLogin||!!window.__classflowTablePortal,invalid=false;
+        function lesson(name,d,slot,w,room,teacher){
+            const sec=slot.match(/(\d{1,2})(?:\s*[-~至—,，]\s*(\d{1,2}))?/);
+            const span=w.replace(/[第周次\s()（）单双]/g,"").replace(/[~至—]/g,"-").replace(/[，、]/g,",");
+            if(!name||!sec||d<1||d>8||!/^(\d{1,2}(-\d{1,2})?,)*\d{1,2}(-\d{1,2})?$/.test(span)){invalid=true;return;}
+            const a=+sec[1],b=+(sec[2]||sec[1]);
+            if(a<1||b<a||b>30){invalid=true;return;}
+            const weeks=[];
+            for(const part of span.split(",")){
+                const [lo,hi=lo]=part.split("-").map(Number);
+                if(lo<1||hi<lo||hi>53){invalid=true;return;}
+                for(let n=lo;n<=hi;n++)if(w.includes("单")?n%2:w.includes("双")?!(n%2):true)weeks.push(n);
+            }
+            if(weeks.length)lessons.push({name,d:d===8?7:d,a,b,weeks,room,teacher});
+        }
+        for(const doc of docs){
+            const text=(doc.title||"")+" "+((doc.body&&(doc.body.innerText||doc.body.textContent))||"");
+            if(/乘方|entss\.cn/i.test(text+" "+doc.URL))identified=true;
+            const t=text.match(/(20\d\d)\s*[-—~至]\s*(20\d\d)\s*(?:学年)?\s*[-第]?\s*([一二三123])(?:学期)?/);
+            if(t&&!term)term=t[1]+"-"+t[2]+"-"+day(t[3]);
+            const first=text.match(/(?:开学日期|学期开始日期|第[一1]周(?:周一|星期一)?)\s*[:：(\[（]?\s*(20\d\d)[年./-](\d{1,2})[月./-](\d{1,2})/);
+            if(!first&&!start&&t){
+                const current=text.match(/(?:当前|本周为|今天是)\s*(?:是|为)?\s*第(\d{1,2})周/);
+                if(current&&+current[1]>=1&&+current[1]<=53){
+                    const now=new Date(Date.now()+8*3600000);
+                    if(now.getUTCFullYear()===+t[1]||now.getUTCFullYear()===+t[2]){
+                        now.setUTCDate(now.getUTCDate()-(now.getUTCDay()+6)%7-7*(+current[1]-1));
+                        start=now;
+                    }
+                }
+            }
+            if(first&&!start){
+                const dt=new Date(Date.UTC(+first[1],first[2]-1,+first[3]));
+                if(dt.getUTCDay()===1&&dt.getUTCMonth()===first[2]-1)start=dt;
+            }
+            for(const opt of doc.querySelectorAll("option")){
+                if(/^第[一1]周$/.test(value(opt))&&/^20\d\d-\d\d-\d\d$/.test(opt.value)){
+                    const dt=new Date(opt.value+"T00:00:00Z");
+                    if(dt.getUTCDay()===1)start=dt;
+                }
+            }
+            for(const table of doc.querySelectorAll("table")){
+                if(!table.rows||table.rows.length<2||table.querySelector("table"))continue;
+                const rows=Array.from(table.rows,r=>Array.from(r.cells,value));
+                const header=rows.findIndex(r=>r.some(c=>/^(课程名称|课程名|课程|科目名称|星期一|周一)$/.test(c.replace(/\s/g,""))));
+                if(header<0)continue;
+                const h=rows[header].map(c=>c.replace(/\s/g,"").replace(/[（(].*$/,""));
+                const col=(...names)=>{for(const n of names)if(h.includes(n))return h.indexOf(n);return -1;};
+                const name=col("课程名称","课程名","课程","科目名称"),grade=col("总评成绩","最终成绩","总成绩","课程成绩","成绩");
+                const dow=col("星期","星期几","上课星期"),slot=col("节次","上课节次","节数"),week=col("周次","上课周次","教学周","上课周");
+                const grid=col("周一","星期一");
+                for(const row of rows.slice(header+1)){
+                    const get=(...names)=>row[col(...names)]||"";
+                    if(name>=0&&row[name]&&grade>=0&&row[grade]&&!/^[-—]+$/.test(row[grade])){
+                        marks.push([row[name],get("课程性质","课程属性","课程类别","课程类型"),get("学分","课程学分"),row[grade],
+                            get("考核方式","考试类型"),get("学年学期","开课学期","学期")||term||"",get("绩点","课程绩点","GPA")]);
+                    }else if(name>=0&&row[name]&&dow>=0&&slot>=0&&week>=0){
+                        const d=(row[dow]||"").match(/[1-7一二三四五六日天]/);
+                        lesson(row[name],d?day(d[0]):0,row[slot]||"",row[week]||"",get("上课地点","教室","地点"),get("任课教师","授课教师","教师","老师"));
+                    }else if(grid>0&&row.length===h.length&&/\d/.test(row[grid-1])){
+                        for(let i=grid;i<Math.min(grid+7,row.length);i++){
+                            if(!row[i]||/^[-—]+$/.test(row[i]))continue;
+                            const lines=row[i].split(/\n+/).map(s=>s.trim());
+                            const w=row[i].match(/(?:周次[:：]\s*|第)?[\d,，、~至—-]+周(?:[（(]?[单双]周?[）)]?)?/);
+                            const field=re=>((row[i].match(re)||[])[1]||"").trim();
+                            lesson(lines[0].replace(/^课程名称[:：]/,""),i-grid+1,row[grid-1],w?w[0]:"",
+                                field(/(?:教室|地点)[:：]([^\n]+)/),field(/(?:教师|老师)[:：]([^\n]+)/));
+                        }
+                    }
+                }
+            }
+        }
+        if(!identified&&!lessons.length)return null;
+        let schedule="",grades="";
+        if(!invalid&&lessons.length&&start&&term){
+            let meta="classflow:table "+term+" ";
+            const end=Math.max(...lessons.map(c=>Math.max(...c.weeks)));
+            for(let n=1;n<=end;n++)meta+='<option value="'+date(new Date(+start+604800000*(n-1)))+'">第'+n+'周</option>';
+            const html=lessons.map(c=>{
+                const cells=Array(7).fill("<td></td>");
+                cells[c.d-1]="<td><div class='item-box'><p>"+c.name+"</p><p>教师："+c.teacher+
+                    "</p><span data-src='item1.png'>"+c.room+"</span>第"+c.weeks.join(",")+"周</div></td>";
+                return "<tr><td>"+c.a+"~"+c.b+"节</td>"+cells.join("")+"</tr>";
+            }).join("");
+            schedule=encodeURIComponent(meta)+"|"+encodeURIComponent(html);
+        }
+        if(marks.length){
+            const head=["课程名称","课程性质","学分","成绩","考试类型","学期","绩点"];
+            grades=encodeURIComponent("<table id='dataList'>"+[head,...marks].map(row=>"<tr><td>"+row.join("</td><td>")+"</td></tr>").join("")+"</table>");
+        }
+        return {schedule,grades,missingDate:lessons.length&&!start};
+    }
+
     const vpn = school===3 || school===4;
+    const direct=tableLogin||school===1||school===2;
     const suffix = school===3 ? ".nepu.edu.cn" : ".htc.edu.cn";
-    if (vpn ? location.protocol!=="https:" || !location.hostname.endsWith(suffix) :
+    if (direct ? location.protocol!=="https:" || !(school===0?location.hostname==="www.hltz.net":school===1?location.hostname.endsWith(".hstc.edu.cn"):
+            ["jwc.gzdhxy.com","10.10.0.122"].includes(location.hostname)) : vpn ? location.protocol!=="https:" || !location.hostname.endsWith(suffix) :
               location.origin !== "https://www.hltz.net") return false;
     let root = "/hlzy_jsxsd/", gradeTable;
-    if (vpn) {
+    if (vpn||direct) {
         if (window.__classflowResult && window.__classflowResult.value==="wait") return true;
         const docs=[document];
         for(const frame of document.querySelectorAll("iframe,frame")){
@@ -23,6 +126,41 @@
                 return false;
             }
         }
+        const detected=readTables(docs);
+        if(detected){
+            window.__classflowTablePortal=true;
+            const links=[];
+            for(const doc of docs)for(const a of doc.querySelectorAll("a[href]")){
+                const label=a.textContent.trim();
+                if(a.origin!==location.origin||a.pathname===location.pathname||a.hash)continue;
+                if((!detected.schedule&&/^(个人课表|学生课表|我的课表|学期课表|课表查询)$/.test(label))||
+                   (!detected.grades&&/^(学生成绩|我的成绩|成绩查询|个人成绩查询)$/.test(label)))links.push(a.href);
+            }
+            const signature=JSON.stringify([location.href,links,detected]);
+            if(window.__classflowTried===signature)return false;
+            window.__classflowTried=signature;
+            const state=window.__classflowResult={value:"wait"};
+            (async()=>{
+                let result=detected;
+                const pages=docs.slice();
+                for(const url of Array.from(new Set(links)).slice(0,2)){
+                    try{
+                        const r=await fetch(url,{credentials:"same-origin",mode:"same-origin",cache:"no-store"});
+                        if(!r.ok||new URL(r.url).origin!==location.origin)continue;
+                        const page=new DOMParser().parseFromString(await r.text(),"text/html");
+                        if(page.querySelector("input[type=password]"))continue;
+                        pages.push(page);
+                        result=readTables(pages)||result;
+                    }catch(_){}
+                }
+                if(!result.schedule&&!result.grades)return result.missingDate?"calendar":"tables";
+                if(!vpn)return task==="grades"?(result.grades?"ok:|"+result.grades:"tables"):
+                    (result.schedule?"ok:"+result.schedule:result.missingDate?"calendar":"tables");
+                return "cf:"+(result.schedule||"|")+"|"+result.grades;
+            })().then(v=>state.value=v,()=>state.value="tables");
+            return true;
+        }
+        if(direct)return false;
         let path, link;
         root=null;
         for(const doc of docs){

@@ -16,6 +16,12 @@ final class DesktopWeb {
         String task=grades?"grades":"all";
         return receive(start(task),task);
     }
+    static WebResult tables(int school,String url,boolean grades)throws IOException{
+        String task=grades?"grades":"all";
+        String host=java.net.URI.create(url).getHost();
+        String route=school==1?"hstc":school==2?("10.10.0.122".equals(host)?"lan":"dh"):"hltz";
+        return receive(start(route+":"+task),task);
+    }
     static WebResult portal(int school)throws IOException{
         return receive(start(school+":all"),"both");
     }

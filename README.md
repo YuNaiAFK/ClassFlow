@@ -4,8 +4,8 @@
 
 | 平台 | 下載正式版 | 安裝方式 |
 | --- | --- | --- |
-| Android 7.0 以上 | [v4.2.13 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.13/ClassFlow-4.2.13.apk) | 開啟 APK，依系統提示安裝。 |
-| Windows x64 | [v1.1.5 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.5/ClassFlow-Windows-1.1.5-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
+| Android 7.0 以上 | [v4.2.14 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.14/ClassFlow-4.2.14.apk) | 開啟 APK，依系統提示安裝。 |
+| Windows x64 | [v1.1.6 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.6/ClassFlow-Windows-1.1.6-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
 
 [介面預覽](#介面預覽) · [支援學校](#支援學校) · [第一次使用](#第一次使用) · [常見問題](#常見問題) · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues) · [開發與建置](#開發與建置)
 
@@ -39,6 +39,14 @@
 韓師與東華的直接登入僅支援相容的 HTTPS 教務表單，尚不支援驗證碼、統一身分驗證或上課提醒。兩校仍待校內實測，Windows 版的華立登入與同步也待實際帳號驗證。
 
 **使用智慧韓園**：選擇韓山師範學院後，點選「智慧韩园 · 统一身份认证」開啟[校方登入頁面](https://hscas.hstc.edu.cn/cas/login)。可使用微信或智慧韓園 App 掃碼，或改用帳號、簡訊登入。這個入口不會沿用微信小程式的登入狀態，也不會將網頁資料匯入課表通。
+
+## 教務系統自動辨識
+
+Android 4.2.14、Windows 1.1.6 起，程式會依登入頁標示、網址和表格欄位辨識強智或乘方，不必手動指定系統。乘方目前採用網頁表格解析，僅通過模擬測試。
+
+- 登入後若未自動讀取，請在內建視窗依序開啟完整的學期課表與成績查詢結果。WebVPN 可先讀取一項再開啟另一項，或點選「保存已读取项」。
+- 課表須提供學期、第一週日期或當前週次，以及課程名稱、星期、節次與週次。無法判斷校曆時，不會用猜測的日期覆蓋課表。
+- 成績僅讀取頁面中可辨識的資料列。若有分頁，請先選擇顯示全部資料。尚未驗證各校的客製頁面。
 
 ## 第一次使用
 

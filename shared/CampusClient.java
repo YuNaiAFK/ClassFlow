@@ -8,6 +8,15 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 // One immutable school per sync/query, including redirects and follow-up requests.
 public class CampusClient {
+    public static final class TableLogin extends IOException {
+        public final String home;
+        TableLogin(URL site){super("请在校方网页完成乘方教务登录");home=site.toString();}
+    }
+    static boolean isTablePortal(String html){
+        org.jsoup.nodes.Document doc=org.jsoup.Jsoup.parse(html);
+        return doc.text().matches("(?s).*乘方(?:科技|教学|教务|软件).*")||
+            !doc.select("a[href*=entss.cn],script[src*=entss.cn]").isEmpty();
+    }
     public static final class VerificationRequired extends IOException {
         VerificationRequired(){super("请在华立教务网页完成登录验证");}
     }
@@ -181,6 +190,10 @@ public class CampusClient {
         catch(javax.net.ssl.SSLException | ConnectException | SocketTimeoutException e){
             throw new IOException(school==0?"无法连接华立教务，未提交密码":school==2?"无法连接东华教务，请检查校园网和安全连接。未提交密码":"无法安全连接韩师教务，未提交密码");
         }
+        if(isTablePortal(html)){
+            check(secureHome,page);
+            throw new TableLogin(secureHome);
+        }
         // Huali uses a fixed context path, as in the Android LoginClient.
         // Never infer its credential destination from the returned HTML.
         if(school==0){
@@ -206,6 +219,7 @@ public class CampusClient {
         return main;
     }
     public String fetchKbHtml(String mode,String term,String date)throws IOException{
+        if("classflow:table".equals(mode))throw new IOException("请通过网页登录同步整学期课表");
         String html=request(new URL(base+"/framework/mainV_index_loadkb.htmlx?rq="+enc(date)
             +"&sjmsValue="+enc(mode)+"&xnxqid="+enc(term)+"&xswk=false"),null,
             new URL(base+"/framework/xsMainV_new.htmlx?t1=1"));

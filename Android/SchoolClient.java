@@ -7,7 +7,10 @@ public final class SchoolClient extends CampusClient {
     private final LoginClient original;
     private boolean verification;
     private WebResult verified;
+    private final int school;
+    private String tableHome;
     public static void checkPage(String html)throws IOException{
+        if(isTablePortal(html))throw new TableLogin(new java.net.URL("https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx"));
         checkHuali(html,false);
     }
     public static void checkResponse(String html)throws IOException{
@@ -16,11 +19,16 @@ public final class SchoolClient extends CampusClient {
     public boolean browserSync(){return verification;}
     public SchoolClient(int school){
         super(school, bytes->android.util.Base64.encodeToString(bytes,2));
+        this.school=school;
         original=school==0?new LoginClient():null;
     }
     @Override public String login(String user,String password)throws IOException{
-        if(original==null)return super.login(user,password);
+        if(original==null){
+            try{return super.login(user,password);}
+            catch(TableLogin site){tableHome=site.home;verification=true;return "";}
+        }
         try{return original.login(user,password);}
+        catch(TableLogin site){tableHome=site.home;verification=true;return "";}
         catch(VerificationRequired failure){
             verification=true;
             return "";
@@ -28,7 +36,7 @@ public final class SchoolClient extends CampusClient {
     }
     @Override public String fetchMainNew()throws IOException{
         if(verification){
-            verified=HualiWeb.login("all");
+            verified=tableHome==null?HualiWeb.login("all"):HualiWeb.login("all",school,tableHome);
             return verified.main;
         }
         return original==null?super.fetchMainNew():original.fetchMainNew();
@@ -36,6 +44,7 @@ public final class SchoolClient extends CampusClient {
     @Override public String fetchKbHtml(String mode,String term,String date)throws IOException{
         if(verification){
             if(verified!=null && date.equals("all"))return verified.html;
+            if(tableHome!=null)throw new IOException("乘方请同步整学期课表");
             WebResult result=HualiWeb.login(date);
             if(!term.equals(ScheduleParser.extractXnxq(result.main)))throw new IOException("学期已变化，请重新同步");
             return result.html;
@@ -43,6 +52,7 @@ public final class SchoolClient extends CampusClient {
         return original==null?super.fetchKbHtml(mode,term,date):original.fetchKbHtml(mode,term,date);
     }
     @Override public String fetchScores(String term)throws IOException{
+        if(tableHome!=null)return HualiWeb.login("grades",school,tableHome).html;
         if(verification)return HualiWeb.login("grades").html;
         return original==null?super.fetchScores(term):original.fetchScores(term);
     }

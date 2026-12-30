@@ -209,6 +209,7 @@ public class ScheduleParser {
     }
 
     public static String extractSjms(String str) {
+        if(str.startsWith("classflow:table "))return "classflow:table";
         Matcher matcher = Pattern.compile("data-value=\"([A-Fa-f0-9]{32})\"").matcher(str);
         return matcher.find() ? matcher.group(1) : "";
     }

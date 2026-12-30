@@ -16,7 +16,11 @@ final class HualiWeb {
     private static HualiWeb active;
     private final String task;
     private int school;
-    private boolean portal(){return CampusClient.isWeb(school);}
+    private String tableHome;
+    private String coursePart="",scorePart="";
+    private boolean partial(){return !coursePart.isEmpty()||!scorePart.isEmpty();}
+    private void finishTables(){data="ok:"+(coursePart.isEmpty()?"|":coursePart)+"|"+scorePart;close();}
+    private boolean portal(){return tableHome!=null||CampusClient.isWeb(school);}
     private void scan(int ticket){
         UI.postDelayed(()->{if(!done&&ticket==generation&&resume.isEnabled())read();},1500);
     }
@@ -35,8 +39,11 @@ final class HualiWeb {
         return login(task,0);
     }
     static WebResult login(String task,int school)throws IOException{
+        return login(task,school,null);
+    }
+    static WebResult login(String task,int school,String home)throws IOException{
         if(!task.matches("all|grades|[0-9]{4}-[0-9]{2}-[0-9]{2}"))throw new IOException("周次日期无效");
-        HualiWeb flow=new HualiWeb(task);flow.school=school;
+        HualiWeb flow=new HualiWeb(task);flow.school=school;flow.tableHome=home;
         UI.post(()->{
             try{flow.show();}catch(Exception ex){flow.close();}
         });
@@ -51,7 +58,7 @@ final class HualiWeb {
         if(active!=null && active.dialog!=null && active.dialog.getOwnerActivity()==a)active.close();
     }
     private boolean hanshan(){return task.equals("hstc");}
-    private String home(){return portal()?CampusClient.portal(school):hanshan()?"https://hscas.hstc.edu.cn/cas/login":HOME;}
+    private String home(){return tableHome!=null?tableHome:portal()?CampusClient.portal(school):hanshan()?"https://hscas.hstc.edu.cn/cas/login":HOME;}
     static void hanshan(MainActivity a){
         HualiWeb login=new HualiWeb("hstc");
         try{login.show();}catch(Exception e){
@@ -66,7 +73,9 @@ final class HualiWeb {
             try{
                 java.net.URI uri=java.net.URI.create(url);
                 return "https".equals(uri.getScheme())&&uri.getUserInfo()==null&&uri.getHost()!=null
-                    &&uri.getHost().endsWith(school==3?".nepu.edu.cn":".htc.edu.cn")
+                    &&(tableHome!=null?(school==0?uri.getHost().equals("www.hltz.net"):school==1?uri.getHost().endsWith(".hstc.edu.cn"):
+                        uri.getHost().equals("jwc.gzdhxy.com")||uri.getHost().equals("10.10.0.122")):
+                        uri.getHost().endsWith(school==3?".nepu.edu.cn":".htc.edu.cn"))
                     &&(uri.getPort()==-1||uri.getPort()==443||("hfzy.vpn.htc.edu.cn".equals(uri.getHost())&&uri.getPort()==10443));
             }catch(IllegalArgumentException invalid){return false;}
         }
@@ -100,6 +109,7 @@ final class HualiWeb {
         bar.setPadding(pad,pad,pad,pad);root.addView(bar);
         cancel.setOnClickListener(v->close());reload.setOnClickListener(v->web.loadUrl(home()));
         resume.setEnabled(false);resume.setOnClickListener(v->{
+            if(partial()){finishTables();return;}
             if(hanshan())web.loadUrl("https://jwgl.hstc.edu.cn/");else if(portal())web.evaluateJavascript("delete window.__classflowTried",r->read());else read();
         });
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
@@ -114,7 +124,7 @@ final class HualiWeb {
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
                 generation++;resume.setEnabled(false);
                 if(!trusted(url)){v.stopLoading();info.setText("已阻止跳转至校外站点");return;}
-                info.setText(portal()?CampusClient.WEBVPN_HINT:hanshan()?"可用微信或智慧韩园 App 扫码，也可选账号或短信登录。验证后可尝试打开教务系统。":"请用同一账号完成校方登录和验证码，再点下方继续按钮。");
+                info.setText(partial()?"请打开另一项，或保存已读取的数据":tableHome!=null?"请登录乘方并打开学期课表或成绩查询":portal()?CampusClient.WEBVPN_HINT:hanshan()?"可用微信或智慧韩园 App 扫码，也可选账号或短信登录。验证后可尝试打开教务系统。":"请用同一账号完成校方登录和验证码，再点下方继续按钮。");
             }
             @Override public void onPageFinished(WebView v,String url){resume.setEnabled(trusted(url));if(portal()&&trusted(url))scan(generation);}
             @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){
@@ -130,7 +140,7 @@ final class HualiWeb {
         if(done || !trusted(web.getUrl()))return;
         resume.setEnabled(false);if(!portal())info.setText("正在读取教务数据…");
         int ticket=++generation;
-        web.evaluateJavascript(script+"('"+task+"',"+school+")",r->{
+        web.evaluateJavascript(script+"('"+task+"',"+school+","+(tableHome!=null)+")",r->{
             if(done||ticket!=generation)return;
             if(portal()&&!"true".equals(r)){resume.setEnabled(true);scan(ticket);return;}
             poll(ticket,0);
@@ -141,11 +151,21 @@ final class HualiWeb {
         web.evaluateJavascript("window.__classflowResult && window.__classflowResult.value",r->{
             if(done || ticket!=generation)return;
             if("\"wait\"".equals(r) && n<(portal()?240:120)){UI.postDelayed(()->poll(ticket,n+1),300);return;}
+            if(r!=null&&r.startsWith("\"cf:")&&r.endsWith("\"")){
+                String[] parts=r.substring(4,r.length()-1).split("\\|",-1);
+                if(parts.length==3){
+                    if(!parts[0].isEmpty()&&!parts[1].isEmpty())coursePart=parts[0]+"|"+parts[1];
+                    if(!parts[2].isEmpty())scorePart=parts[2];
+                    if(!coursePart.isEmpty()&&!scorePart.isEmpty()){finishTables();return;}
+                    info.setText(coursePart.isEmpty()?"已读取成绩，请打开学期课表":"已读取课表，请打开成绩查询");
+                    resume.setText("保存已读取项");resume.setEnabled(true);scan(ticket);return;
+                }
+            }
             if(r!=null && r.startsWith("\"ok:")){
                 try{data=(String)new org.json.JSONTokener(r).nextValue();close();return;}
                 catch(org.json.JSONException ignored){}
             }
-            info.setText("未识别到数据，请进入教务系统的课表或成绩页后重试。");resume.setEnabled(true);if(portal())scan(ticket);
+            info.setText("\"calendar\"".equals(r)?"请打开含第一周日期的学期课表":"请打开学期课表和成绩查询页，使用完整列表。");resume.setEnabled(true);if(portal())scan(ticket);
         });
     }
     private void close(){

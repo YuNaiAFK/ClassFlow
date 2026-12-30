@@ -252,6 +252,13 @@
 .method public static extractSjms(Ljava/lang/String;)Ljava/lang/String;
     .locals 1
 
+    const-string v0, "classflow:table "
+    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+    move-result v0
+    if-eqz v0, :regular_mode
+    const-string v0, "classflow:table"
+    return-object v0
+    :regular_mode
     .line 206
     const-string v0, "data-value=\"([A-Fa-f0-9]{32})\""
 

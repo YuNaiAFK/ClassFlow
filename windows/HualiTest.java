@@ -53,6 +53,15 @@ class HualiTest {
         String data="ok:"+URLEncoder.encode(main,UTF_8)+"|"+URLEncoder.encode(kb,UTF_8);
         assert new WebResult(data,"all").html.equals(kb);
         String grades=URLEncoder.encode("<table id='dataList'><tr><th>课程名称</th><th>学分</th><th>成绩</th></tr><tr><td>数学</td><td>3</td><td>90</td></tr></table>",UTF_8);
+        if(args.length>0){
+            WebResult tables=new WebResult(java.nio.file.Files.readString(java.nio.file.Path.of(args[0])).trim(),"both");
+            Course lesson=ScheduleParser.parseKbHtml(tables.html).courses.getFirst();
+            assert lesson.dayOfWeek==3&&lesson.startSection==3&&lesson.endSection==4;
+            assert lesson.name.equals("线性代数")&&lesson.teacher.equals("示例教师")&&lesson.room.equals("A201");
+            assert ScheduleParser.weekIncluded(lesson.weeks,3)&&!ScheduleParser.weekIncluded(lesson.weeks,4);
+            assert tables.grades.getFirst().score.equals("88")&&tables.grades.getFirst().gpa.equals("3.5");
+            assert ScheduleParser.extractWeeks(tables.main).getFirst().date.equals("2026-09-07");
+        }
         WebResult both=new WebResult(data+"|"+grades,"both");
         assert both.html.equals(kb)&&both.grades.getFirst().score.equals("90");
         assert new WebResult(data+"|","both").grades.isEmpty();
