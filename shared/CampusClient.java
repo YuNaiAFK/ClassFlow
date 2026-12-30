@@ -11,8 +11,42 @@ public class CampusClient {
     public static final class VerificationRequired extends IOException {
         VerificationRequired(){super("请在华立教务网页完成登录验证");}
     }
-    public static boolean challenge(String page){
-        return page!=null && (page.contains("RANDOMCODE") || page.contains("验证码"));
+    // Static HTML cannot tell us which optional controls JavaScript will enable.
+    // Only a mandatory control or an explicit server prompt starts interactive login.
+    private static final Pattern PROMPT=Pattern.compile(
+        "^(?:提示[:：]?|登录失败[，,:：]?)?(?:(?:请|需要|必须|请先|请重新)(?:输入|填写|完成)(?:正确的|图形|图片)?验证码|(?:登录)?(?:需要|必须提供)验证码|验证码(?:输入)?(?:有误|错误|不正确|不能为空|为空|无效|已失效|已过期|校验失败|验证失败))(?:[，,。!！:：].*)?$");
+    private static org.jsoup.nodes.Document loginPage(String html){
+        org.jsoup.nodes.Document doc=org.jsoup.Jsoup.parse(html);
+        doc.select("script,style,noscript,template,head,[hidden],[aria-hidden=true],.hidden,.d-none,.hide").remove();
+        for(org.jsoup.nodes.Element e:doc.select("[style]")){
+            String style=e.attr("style").toLowerCase(Locale.ROOT).replaceAll("\\s+","");
+            if(style.contains("display:none")||style.contains("visibility:hidden"))e.remove();
+        }
+        return doc;
+    }
+    private static boolean required(org.jsoup.nodes.Document doc){
+        for(org.jsoup.nodes.Element field:doc.select("input[required],input[aria-required=true]")){
+            if(field.hasAttr("disabled")||field.hasAttr("readonly")||field.closest("fieldset[disabled]")!=null)continue;
+            if(!field.attr("type").matches("(?i)(text|number|tel|search)?"))continue;
+            if(field.id().matches("(?i)randomcode|captcha|verifycode")||
+               field.attr("name").matches("(?i)randomcode|captcha|verifycode")||
+               field.attr("placeholder").contains("验证码"))return true;
+        }
+        return false;
+    }
+    public static void checkHuali(String html,boolean submitted)throws IOException{
+        org.jsoup.nodes.Document doc=loginPage(html);
+        String text=doc.text().replaceAll("\\s+","");
+        if(submitted&&(text.contains("密码错误")||text.contains("密码不正确")))
+            throw new IOException("校方提示账号或密码错误");
+        if(required(doc)||PROMPT.matcher(text).matches())throw new VerificationRequired();
+        if(submitted){
+            for(org.jsoup.nodes.Element e:doc.select("[role=alert],.error,.error-msg,#error,#errorinfo,#showMsg,#msg,span,p,div")){
+                if(PROMPT.matcher(e.ownText().replaceAll("\\s+","")).matches())throw new VerificationRequired();
+            }
+            if(!doc.select("input[name=userPassword],input#userPassword,input[type=password]").isEmpty())
+                throw new IOException("校方未完成登录，请检查账号或稍后重试");
+        }
     }
     private final int school;
     private final java.util.function.Function<byte[],String> encode;
@@ -143,7 +177,7 @@ public class CampusClient {
         // Never infer its credential destination from the returned HTML.
         if(school==0){
             check(entry,page);
-            if(challenge(html))throw new VerificationRequired();
+            checkHuali(html,false);
             base=HUALI;
         }else{
             base=loginBase(secureHome,page,html);
@@ -152,7 +186,7 @@ public class CampusClient {
             encode.apply(password.getBytes(UTF_8));
         String response=request(new URL(base+"/xk/LoginToXk"),
             "loginMethod=LoginToXk&userAccount="+enc(user)+"&userPassword=&encoded="+enc(encoded),page);
-        if(school==0 && challenge(response))throw new VerificationRequired();
+        if(school==0){checkHuali(response,true);return response;}
         if(response.contains("密码错误"))throw new IOException("校方提示账号或密码错误");
         if(response.contains("userPassword") || response.contains("验证码"))
             throw new IOException("校方未完成登录，可能需要额外验证");

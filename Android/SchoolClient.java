@@ -8,7 +8,10 @@ public final class SchoolClient extends CampusClient {
     private boolean verification;
     private WebResult verified;
     public static void checkPage(String html)throws IOException{
-        if(challenge(html))throw new VerificationRequired();
+        checkHuali(html,false);
+    }
+    public static void checkResponse(String html)throws IOException{
+        checkHuali(html,true);
     }
     public boolean browserSync(){return verification;}
     public SchoolClient(int school){

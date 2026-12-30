@@ -9,7 +9,7 @@ if(!(Test-Path "$t/flatlaf.jar")){
     curl.exe -fsSL https://repo.maven.apache.org/maven2/com/formdev/flatlaf/3.6/flatlaf-3.6.jar -o "$t/flatlaf.jar"
 }
 $libs=@("$t/flatlaf.jar")
-foreach($lib in 'net/java/dev/jna/jna/5.16.0/jna-5.16.0','net/java/dev/jna/jna-platform/5.16.0/jna-platform-5.16.0','org/json/json/20250517/json-20250517'){
+foreach($lib in 'org/jsoup/jsoup/1.18.3/jsoup-1.18.3','net/java/dev/jna/jna/5.16.0/jna-5.16.0','net/java/dev/jna/jna-platform/5.16.0/jna-platform-5.16.0','org/json/json/20250517/json-20250517'){
     $jar="$t/$(Split-Path $lib -Leaf).jar"
     if(!(Test-Path $jar)){
         curl.exe -fsSL "https://repo.maven.apache.org/maven2/$lib.jar" -o "$jar.tmp"
@@ -43,7 +43,7 @@ try{
     $ico.Write([int]22)
     $ico.Write($png)
 }finally{$ico.Dispose()}
-$version='1.1.0'
+$version='1.1.1'
 jpackage --icon "$b/icon.ico" --type app-image --dest "$b/out" --name 课表通 --app-version $version --input "$b/input" --main-jar ClassFlow.jar --main-class com.hltz.classreminder.DesktopApp --add-modules java.desktop,java.logging,jdk.crypto.ec,jdk.charsets,jdk.unsupported,java.net.http --java-options "-Dfile.encoding=UTF-8"
 $dest="$b/out/课表通"
 Copy-Item 使用说明.txt $dest

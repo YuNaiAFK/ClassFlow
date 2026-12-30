@@ -609,54 +609,7 @@
     .line 49
     invoke-virtual {p2}, Ljava/net/HttpURLConnection;->disconnect()V
 
-    invoke-static {p1}, Lcom/hltz/classreminder/SchoolClient;->checkPage(Ljava/lang/String;)V
+    invoke-static {p1}, Lcom/hltz/classreminder/SchoolClient;->checkResponse(Ljava/lang/String;)V
 
-    .line 51
-    const-string p2, "\u8be5\u8d26\u53f7\u4e0d\u5b58\u5728\u6216\u5bc6\u7801\u9519\u8bef"
-
-    invoke-virtual {p1, p2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
-
-    move-result p2
-
-    if-nez p2, :cond_1
-
-    const-string p2, "\u5bc6\u7801\u9519\u8bef"
-
-    invoke-virtual {p1, p2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
-
-    move-result p2
-
-    if-nez p2, :cond_1
-
-    .line 54
-    const-string p2, "\u9a8c\u8bc1\u7801"
-
-    invoke-virtual {p1, p2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
-
-    move-result p2
-
-    if-nez p2, :cond_0
-
-    .line 57
     return-object p1
-
-    .line 55
-    :cond_0
-    new-instance p1, Ljava/io/IOException;
-
-    const-string p2, "\u767b\u5f55\u9700\u8981\u9a8c\u8bc1\u7801\uff0c\u8bf7\u53cd\u9988\u66f4\u65b0"
-
-    invoke-direct {p1, p2}, Ljava/io/IOException;-><init>(Ljava/lang/String;)V
-
-    throw p1
-
-    .line 52
-    :cond_1
-    new-instance p1, Ljava/io/IOException;
-
-    const-string p2, "\u8d26\u53f7\u6216\u5bc6\u7801\u9519\u8bef"
-
-    invoke-direct {p1, p2}, Ljava/io/IOException;-><init>(Ljava/lang/String;)V
-
-    throw p1
 .end method

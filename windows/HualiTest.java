@@ -8,7 +8,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 // Standalone JVM: all HTTPS requests are served in memory.
 class HualiTest {
     static int requests;
-    static boolean challenge;
+    static boolean challenge,postChallenge;
     static class Fixture extends HttpURLConnection {
         Fixture(URL u){super(u);}
         public void connect(){}
@@ -21,8 +21,8 @@ class HualiTest {
             assert url.getHost().equals("www.hltz.net") && url.getPath().startsWith("/hlzy_jsxsd/");
             if(challenge)return new ByteArrayInputStream("请输入验证码".getBytes(UTF_8));
             String reply=switch(method+" "+url.getPath().substring("/hlzy_jsxsd".length())){
-                case "GET /framework/xsMainV.htmlx" -> "<form action='/hlzy_jsxsd/xk/LoginToXk'><input name='userAccount'><input name='userPassword'><input name='encoded'></form>";
-                case "POST /xk/LoginToXk" -> "ok";
+                case "GET /framework/xsMainV.htmlx" -> "<script>var RANDOMCODE='请输入验证码'</script><form action='/hlzy_jsxsd/xk/LoginToXk'><input name='userAccount'><input name='userPassword'><input name='encoded'></form>";
+                case "POST /xk/LoginToXk" -> postChallenge?"验证码错误":"<script>var RANDOMCODE=true;</script>欢迎登录";
                 case "GET /framework/xsMainV_new.htmlx" -> "<option value=\"2026-09-07\">第1周</option>2026-2027-1 data-value=\"0123456789abcdef0123456789abcdef\"";
                 case "GET /framework/mainV_index_loadkb.htmlx" -> "<tr><td>1~2节</td><td><div class='item-box'><p>数学</p>第1-16周</div></td></tr>";
                 case "GET /kscj/cjcx_frm" -> "ok";
@@ -47,6 +47,9 @@ class HualiTest {
         challenge=true;
         try{client.login("sample","sample");throw new AssertionError();}
         catch(CampusClient.VerificationRequired expected){assert requests==7;}
+        challenge=false;postChallenge=true;
+        try{client.login("sample","sample");throw new AssertionError();}
+        catch(CampusClient.VerificationRequired expected){assert requests==9;}
         String data="ok:"+URLEncoder.encode(main,UTF_8)+"|"+URLEncoder.encode(kb,UTF_8);
         assert new WebResult(data,"all").html.equals(kb);
         try{new WebResult(null,"grades");throw new AssertionError();}

@@ -4,8 +4,8 @@
 
 | 平台 | 下載正式版 | 安裝方式 |
 | --- | --- | --- |
-| Android 7.0 以上 | [v4.2.8 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.8/ClassFlow-4.2.8.apk) | 開啟 APK，依系統提示安裝。 |
-| Windows x64 | [v1.1.0 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.0/ClassFlow-Windows-1.1.0-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
+| Android 7.0 以上 | [v4.2.9 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.9/ClassFlow-4.2.9.apk) | 開啟 APK，依系統提示安裝。 |
+| Windows x64 | [v1.1.1 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.1/ClassFlow-Windows-1.1.1-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
 
 [介面預覽](#介面預覽) · [支援學校](#支援學校) · [第一次使用](#第一次使用) · [常見問題](#常見問題) · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues) · [開發與建置](#開發與建置)
 
@@ -92,7 +92,7 @@ GitHub 議題公開可見。請移除網址參數，遮住截圖中的姓名、�
 
 兩個平台共用 [shared](shared/) 的教務連線、資料解析與回報範本。請保留此目錄，並從專案根目錄執行下列指令。
 
-- [windows](windows/)：在 Windows x64 安裝 JDK 21 與 PowerShell 7.4 以上，執行 `pwsh -File ./windows/build.ps1`。只執行測試可加上 `-TestOnly`。首次完整建置會下載 FlatLaf、JNA、JSON-java 和 WebView2 SDK，並共用 Android 的 WeekData 與 WeekTest。使用 Windows 內建的 .NET Framework 編譯單檔啟動程式，產出的單一 EXE 位於 `windows/releases/`。
+- [windows](windows/)：在 Windows x64 安裝 JDK 21 與 PowerShell 7.4 以上，執行 `pwsh -File ./windows/build.ps1`。只執行測試可加上 `-TestOnly`。首次完整建置會下載 FlatLaf、jsoup、JNA、JSON-java 和 WebView2 SDK，並共用 Android 的 WeekData 與 WeekTest。使用 Windows 內建的 .NET Framework 編譯單檔啟動程式，產出的單一 EXE 位於 `windows/releases/`。
 - [Android](Android/)：以既有 APK 為基礎，使用 Apktool、Smali 與 Java 建置。根目錄的 [build.ps1](build.ps1) 仍可用來建置 Android 版。
 
 <details>
@@ -107,7 +107,7 @@ GitHub 議題公開可見。請移除網址參數，遮住截圖中的姓名、�
 pwsh -File ./Android/build.ps1
 ~~~
 
-腳本會執行週次合併與成績解析測試，接著建置、簽署並驗證 <code>Android/课表通.apk</code>。首次執行時會在本機建立測試簽章。使用不同簽章的 APK 無法直接覆蓋安裝。
+首次建置會下載 jsoup。腳本會執行週次合併與成績解析測試，接著建置、簽署並驗證 <code>Android/课表通.apk</code>。首次執行時會在本機建立測試簽章。使用不同簽章的 APK 無法直接覆蓋安裝。
 
 </details>
 
