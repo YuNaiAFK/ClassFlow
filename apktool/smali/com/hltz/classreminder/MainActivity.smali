@@ -984,13 +984,6 @@
 
     invoke-virtual {v11, v12, v14, v7, v4}, Landroid/widget/TextView;->setPadding(IIII)V
 
-    .line 181
-    new-instance v4, Lcom/hltz/classreminder/MainActivity$$ExternalSyntheticLambda2;
-
-    invoke-direct {v4, v0}, Lcom/hltz/classreminder/MainActivity$$ExternalSyntheticLambda2;-><init>(Lcom/hltz/classreminder/MainActivity;)V
-
-    invoke-virtual {v11, v4}, Landroid/widget/TextView;->setOnClickListener(Landroid/view/View$OnClickListener;)V
-
     .line 182
     invoke-virtual {v9, v11}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
@@ -5528,20 +5521,7 @@
 
 
 # virtual methods
-.method synthetic lambda$buildUi$0$com-hltz-classreminder-MainActivity(Landroid/view/View;)V
-    .locals 1
 
-    .line 181
-    new-instance p1, Landroid/content/Intent;
-
-    const-class v0, Lcom/hltz/classreminder/ScoreActivity;
-
-    invoke-direct {p1, p0, v0}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
-
-    invoke-virtual {p0, p1}, Lcom/hltz/classreminder/MainActivity;->startActivity(Landroid/content/Intent;)V
-
-    return-void
-.end method
 
 
 
@@ -5898,3 +5878,13 @@
 
 
 
+
+.method public onBackPressed()V
+    .locals 1
+    invoke-static {p0}, Lcom/hltz/classreminder/Tabs;->back(Landroid/app/Activity;)Z
+    move-result v0
+    if-nez v0, :done
+    invoke-super {p0}, Landroid/app/Activity;->onBackPressed()V
+    :done
+    return-void
+.end method

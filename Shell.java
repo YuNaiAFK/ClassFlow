@@ -128,7 +128,7 @@ public final class Shell {
                 float d=getResources().getDisplayMetrics().density;
                 c.translate(getWidth()/2f,getHeight()/2f);c.scale(d,d);
                 Paint p=new Paint(1);
-                if(isSelected()){p.setColor(pill);c.drawRoundRect(-30,-16,30,16,16,16,p);}
+
                 p.setColor(isSelected()?primary:ink);p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(1.85f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
                 switch(id){
@@ -290,50 +290,34 @@ public final class Shell {
     static void type(TextView text,int size,int color){
         text.setTextSize(size);text.setTextColor(color);text.setIncludeFontPadding(false);
     }
-    public static void queryPage(Activity a,View content){
-        Shell ui=new Shell(a,isDark(a));
-        ViewGroup body=(ViewGroup)((ScrollView)content).getChildAt(0);
-        content.setBackgroundColor(ui.bg);
-        ViewGroup header=(ViewGroup)body.getChildAt(0);
-        header.setBackgroundColor(ui.bg);header.setElevation(0);
-        ViewGroup line=(ViewGroup)header.getChildAt(0);
-        type((TextView)line.getChildAt(0),15,ui.primary);
-        type((TextView)line.getChildAt(1),20,ui.ink);
-        type((TextView)line.getChildAt(2),12,ui.primary);
-        ui.style(body.getChildAt(1));
+    ScrollView scorePage(){
+        ScoreActivity page=new ScoreActivity(a);
+        ScrollView content=(ScrollView)page.createPage();
+        ViewGroup body=(ViewGroup)content.getChildAt(0);
+        content.setBackgroundColor(bg);
+        body.getChildAt(0).setVisibility(GONE);
+        style(body.getChildAt(1));
         Button export=(Button)body.getChildAt(5);
-        export.setBackground(ui.shape(ui.pill,24));export.setTextColor(ui.primary);
-        type((TextView)body.getChildAt(6),13,ui.ink);
-
-        type((TextView)body.getChildAt(2),14,ui.ink);
-        type((TextView)body.getChildAt(3),14,ui.primary);
-        ScoreActivity page=(ScoreActivity)a;
-        page.termFilter=new ScoreFilter(page,ui,body);
+        export.setBackground(shape(pill,24));export.setTextColor(primary);
+        type((TextView)body.getChildAt(6),13,ink);
+        type((TextView)body.getChildAt(2),14,ink);
+        type((TextView)body.getChildAt(3),14,primary);
+        page.termFilter=new ScoreFilter(page,this,body);
+        page.renderList();
+        return content;
     }
     View layout(ScrollView scroll){
         LinearLayout root=column(), body=(LinearLayout)scroll.getChildAt(0);
         root.setBackgroundColor(bg);scroll.setBackgroundColor(bg);
-        LinearLayout header=(LinearLayout)body.getChildAt(0);
-        LinearLayout old=(LinearLayout)header.getChildAt(0);
-        View scores=old.getChildAt(1);
         View weather=body.getChildAt(1), terms=body.getChildAt(2), tip=body.getChildAt(3);
         View grid=body.getChildAt(6), notes=body.getChildAt(8);
         LinearLayout settings=(LinearLayout)body.getChildAt(7);
         Switch weekend=(Switch)body.getChildAt(4);
         View days=daySelector((LinearLayout)body.getChildAt(5));
         body.removeAllViews();
-        LinearLayout bar=new LinearLayout(a), nav=new LinearLayout(a);
-        bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(20),0,dp(8),0);
-        TextView title=new TextView(a);title.setTextSize(23);title.setTextColor(ink);
-        bar.addView(title,new LayoutParams(0,-2,1));
-        View sync=icon(4,"刷新课表",v->WeekRefresh.instance.refresh((MainActivity)a,true));
-        bar.addView(sync,dp(48),dp(48));
-        WeekRefresh.instance.bind(sync);
-        root.addView(bar,-1,dp(60));root.addView(scroll,new LayoutParams(-1,0,1));
-        nav.setBackgroundColor(surface);root.addView(nav,-1,dp(52));
         LinearLayout schedule=column();
         body.setPadding(dp(12),dp(6),dp(12),dp(24));
-        body.addView(schedule,-1,-2);body.addView(settings,-1,-2);body.addView(notes,-1,-2);
+        body.addView(schedule,-1,-2);body.addView(notes,-1,-2);
         schedule.addView(weather);terms.setBackground(shape(pill,24));
         terms.setPadding(dp(14),dp(4),dp(6),dp(4));terms.setMinimumHeight(dp(48));
         schedule.addView(terms);schedule.addView(tip);
@@ -347,22 +331,8 @@ public final class Shell {
         settings.setBackground(shape(bg,0));settings.setPadding(dp(6),0,dp(6),dp(16));
         type((TextView)notes,13,dark?0xffc9c5d0:0xff565360);notes.setPadding(0,dp(12),0,0);type((TextView)tip,14,primary);
         ((TextView)notes).setText("点按课程可查看详情。为保证提醒准时送达，请允许自启动并将电池策略设为「不限制」。");
-        View home=icon(0,"课表",v->{settings.setVisibility(GONE);scroll.smoothScrollTo(0,0);});
-        View prefs=icon(3,"设置",v->settings.setVisibility(VISIBLE));
-        for(View item:new View[]{home,icon(1,"成绩",v->scores.performClick()),prefs})
-            nav.addView(item,new LayoutParams(0,-1,1));
-        Runnable update=()->{
-            boolean edit=settings.getVisibility()==VISIBLE;
-            home.setSelected(!edit);prefs.setSelected(edit);title.setText(edit?"课表通 · 设置":"课表通");
-            schedule.setVisibility(edit?GONE:VISIBLE);sync.setVisibility(edit?GONE:VISIBLE);scroll.scrollTo(0,0);
-        };
-        update.run();
-        root.getViewTreeObserver().addOnGlobalLayoutListener(()->{
-            if(prefs.isSelected()!=(settings.getVisibility()==VISIBLE))update.run();
-        });
+        new Tabs(this,root,scroll,settings);
         return root;
     }
 }
-
-
 

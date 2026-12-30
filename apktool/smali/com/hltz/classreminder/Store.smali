@@ -905,6 +905,14 @@
 
     move-result-object v0
 
+    invoke-virtual {p0}, Lcom/hltz/classreminder/Store;->account()Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v1, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-nez v1, :same_owner
+    const-string v1, "grades.v1"
+    invoke-interface {v0, v1}, Landroid/content/SharedPreferences$Editor;->remove(Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    :same_owner
     const-string v1, "account"
 
     invoke-interface {v0, v1, p1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;

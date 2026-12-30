@@ -1,5 +1,5 @@
 .class public Lcom/hltz/classreminder/ScoreActivity;
-.super Landroid/app/Activity;
+.super Landroid/content/ContextWrapper;
 .source "ScoreActivity.java"
 
 
@@ -32,11 +32,11 @@
 
 
 # direct methods
-.method public constructor <init>()V
+.method public constructor <init>(Landroid/app/Activity;)V
     .locals 2
 
     .line 28
-    invoke-direct {p0}, Landroid/app/Activity;-><init>()V
+    invoke-direct {p0, p1}, Landroid/content/ContextWrapper;-><init>(Landroid/content/Context;)V
 
     .line 34
     new-instance v0, Ljava/util/ArrayList;
@@ -364,13 +364,6 @@
     move-result v4
 
     invoke-virtual {v5, v11, v14, v15, v4}, Landroid/widget/TextView;->setPadding(IIII)V
-
-    .line 105
-    new-instance v4, Lcom/hltz/classreminder/ScoreActivity$$ExternalSyntheticLambda0;
-
-    invoke-direct {v4, v0}, Lcom/hltz/classreminder/ScoreActivity$$ExternalSyntheticLambda0;-><init>(Lcom/hltz/classreminder/ScoreActivity;)V
-
-    invoke-virtual {v5, v4}, Landroid/widget/TextView;->setOnClickListener(Landroid/view/View$OnClickListener;)V
 
     .line 106
     invoke-virtual {v8, v5}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
@@ -858,13 +851,6 @@
     iget-object v2, p0, Lcom/hltz/classreminder/ScoreActivity;->tvStatus:Landroid/widget/TextView;
 
     const-string v3, "\u6b63\u5728\u767b\u5f55\u6559\u52a1\u7cfb\u7edf\u2026"
-
-    invoke-virtual {v2, v3}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-
-    .line 281
-    iget-object v2, p0, Lcom/hltz/classreminder/ScoreActivity;->tvSummary:Landroid/widget/TextView;
-
-    const-string v3, ""
 
     invoke-virtual {v2, v3}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
@@ -1980,14 +1966,7 @@
 
 
 # virtual methods
-.method synthetic lambda$buildUi$0$com-hltz-classreminder-ScoreActivity(Landroid/view/View;)V
-    .locals 0
 
-    .line 105
-    invoke-virtual {p0}, Lcom/hltz/classreminder/ScoreActivity;->finish()V
-
-    return-void
-.end method
 
 .method synthetic lambda$buildUi$1$com-hltz-classreminder-ScoreActivity(Landroid/view/View;)V
     .locals 0
@@ -2016,32 +1995,20 @@
     return-void
 .end method
 
-.method protected onCreate(Landroid/os/Bundle;)V
-    .locals 0
-
-    .line 39
-    invoke-static {p0}, Lcom/hltz/classreminder/Shell;->applyTheme(Landroid/app/Activity;)V
-    invoke-super {p0, p1}, Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V
-
-    .line 40
-    new-instance p1, Lcom/hltz/classreminder/Store;
-
-    invoke-direct {p1, p0}, Lcom/hltz/classreminder/Store;-><init>(Landroid/content/Context;)V
-
-    iput-object p1, p0, Lcom/hltz/classreminder/ScoreActivity;->store:Lcom/hltz/classreminder/Store;
-
-    .line 41
+.method final createPage()Landroid/view/View;
+    .locals 1
+    new-instance v0, Lcom/hltz/classreminder/Store;
+    invoke-direct {v0, p0}, Lcom/hltz/classreminder/Store;-><init>(Landroid/content/Context;)V
+    iput-object v0, p0, Lcom/hltz/classreminder/ScoreActivity;->store:Lcom/hltz/classreminder/Store;
     invoke-direct {p0}, Lcom/hltz/classreminder/ScoreActivity;->buildUi()Landroid/view/View;
+    move-result-object v0
+    return-object v0
+.end method
 
-    move-result-object p1
-
-    invoke-static {p0, p1}, Lcom/hltz/classreminder/Shell;->queryPage(Landroid/app/Activity;Landroid/view/View;)V
-    invoke-virtual {p0, p1}, Lcom/hltz/classreminder/ScoreActivity;->setContentView(Landroid/view/View;)V
-
-    .line 42
-    invoke-virtual {p0}, Lcom/hltz/classreminder/ScoreActivity;->renderList()V
-
-    .line 43
+.method final runOnUiThread(Ljava/lang/Runnable;)V
+    .locals 1
+    iget-object v0, p0, Lcom/hltz/classreminder/ScoreActivity;->ui:Landroid/os/Handler;
+    invoke-virtual {v0, p1}, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
     return-void
 .end method
 

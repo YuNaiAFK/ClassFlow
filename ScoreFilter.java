@@ -34,8 +34,48 @@ public final class ScoreFilter {
             "按学分加权 · 计入绩点计算的学分："+data.counted);
     }
     private int selected;
+    private final android.content.SharedPreferences prefs;
+    private final String account;
+    private final TextView status;
+    private long saved;
+    private String stamp(){
+        return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",java.util.Locale.CHINA)
+            .format(new java.util.Date(saved));
+    }
+    void received(String owner,List<Score> result){
+        if(!owner.equals(account) || !owner.equals(prefs.getString("account","")))return;
+        if(!ScoreSnapshot.usable(result)){
+            failed("未查到有效成绩");
+            return;
+        }
+        ScoreSnapshot snapshot=new ScoreSnapshot(System.currentTimeMillis(),result);
+        try{
+            prefs.edit().putString("grades.v1",snapshot.encode(owner)).apply();
+            saved=snapshot.time;
+            status.setText("成绩已更新 · "+stamp());
+        }catch(org.json.JSONException e){
+            saved=0;
+            status.setText("查询成功，但未能保存到本机");
+        }
+        page.scores.clear();
+        page.scores.addAll(result);
+        reset(page.scores);
+        page.renderList();
+    }
+    void failed(String reason){
+        status.setText(saved>0?"更新失败，显示本地成绩 · "+stamp():reason);
+    }
     ScoreFilter(ScoreActivity page,Shell ui,ViewGroup body){
         this.page=page;
+        prefs=page.getSharedPreferences("class_reminder",0);
+        account=prefs.getString("account","");
+        status=(TextView)body.getChildAt(2);
+        ScoreSnapshot cached=ScoreSnapshot.read(account,prefs.getString("grades.v1",null));
+        if(cached!=null){
+            saved=cached.time;
+            page.scores.addAll(cached.rows);
+            status.setText("本地成绩 · 上次更新 "+stamp());
+        }
         summary=(TextView)body.getChildAt(3);
         export=(Button)body.getChildAt(5);
         LinearLayout row=new LinearLayout(page);
@@ -70,6 +110,7 @@ public final class ScoreFilter {
         reset(page.scores);
     }
     void reset(List<Score> rows){
+        if(!rows.isEmpty())summary.setText("共 "+rows.size()+" 门课程，点击条目可看详情。");
         ScoreTerms model=new ScoreTerms(rows);
         selected=0;
         updateStats(rows);

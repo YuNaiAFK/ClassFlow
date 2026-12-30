@@ -14,7 +14,6 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity android:exported="false" android:name=".ScoreActivity"/>
         <activity android:exported="false" android:name=".DownloadActivity" android:configChanges="orientation|screenSize|keyboardHidden"/>
         <provider android:name=".UpdateProvider" android:authorities="com.hltz.classreminder.updates" android:exported="false" android:grantUriPermissions="true"/>
         <receiver android:exported="false" android:name=".AlarmReceiver"/>
