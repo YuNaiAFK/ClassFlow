@@ -20,6 +20,24 @@ class WeekTest {
     assert LocalCipher.open(key,"courses",sealed).equals("测试课表");
     try{LocalCipher.open(key,"grades.v1",sealed);throw new AssertionError();}
     catch(java.security.GeneralSecurityException ok){}
+    String[] bells=new String[31],school=new String[31];
+    bells[1]="08:10-09:10";bells[2]="09:00";
+    assert ClassRules.conflict(bells,school)==2;
+    bells[2]="09:10";assert ClassRules.conflict(bells,school)==0;
+    bells[3]="08:00";assert ClassRules.conflict(bells,school)==3;
+    assert !ClassRules.included("周次：1-8周",10);
+    String opts="<option selected value='2026-09-07'>第一周</option><option value='2026-09-14'>第2周</option>";
+    assert ScheduleParser.extractWeeks(opts).size()==2&&ScheduleParser.extractFirstWeekDate(opts).equals("2026-09-07");
+    String one="<div class='item-box'><p>数学</p>第1-16周(单)</div>";
+    String two="<div class=\"item-box other\"><p>音乐</p><span data-src=\"item3.png\">周次：1-8周</span></div>";
+    String html="<tr><td>1-2节</td><td>"+one+"</td><td>"+two+"</td></tr>";
+    ScheduleParser.KbResult parsed=ScheduleParser.parseKbHtml(html);
+    assert parsed.courses.size()==2&&parsed.courses.get(1).dayOfWeek==2;
+    assert parsed.courses.get(0).startSection==1&&parsed.courses.get(0).endSection==2;
+    assert !ClassRules.included(parsed.courses.get(1).weeks,10);
+    assert ScheduleParser.parseKbHtml(html.replace("1-2节","13节")).courses.get(0).startSection==13;
+    try{ScheduleParser.parseKbHtml(html.replace("<p>音乐</p>",""));throw new AssertionError();}catch(IllegalArgumentException ok){}
+    try{ScheduleParser.parseKbHtml(html.replace("1-2节","未知"));throw new AssertionError();}catch(IllegalArgumentException ok){}
     Course original=item("A","第1-6周"),incoming=item("B","第1-6周");
     WeekData.merge(Arrays.asList(original),Arrays.asList(incoming),2,6);
     assert original.weeks.equals("第1-6周")&&incoming.weeks.equals(original.weeks);

@@ -1,19 +1,16 @@
 package com.hltz.classreminder;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.*;
+import java.util.regex.*;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Element;
+import org.jsoup.select.Elements;
 
-/* JADX INFO: loaded from: classes.dex */
 public class ScheduleParser {
 
     public static class KbResult {
-        public List<Course> courses = new ArrayList();
-        public List<KbRow> rows = new ArrayList();
+        public List<Course> courses = new ArrayList<>();
+        public List<KbRow> rows = new ArrayList<>();
         public String remark = "";
     }
 
@@ -24,193 +21,101 @@ public class ScheduleParser {
         public String label = "";
     }
 
-    public static KbResult parseKbHtml(String str) {
-        KbResult kbResult = new KbResult();
-        if (str == null || str.isEmpty()) {
-            return kbResult;
+    private static final Pattern SECTIONS=Pattern.compile(
+        "(?<!\\d)(\\d{1,2})\\s*(?:[-~～至—–,，]\\s*(\\d{1,2})\\s*)?(?:小)?节");
+    private static final Pattern TIME=Pattern.compile("([0-9]{1,2}:\\d\\d)(?:\\s*[-~～至—–]\\s*([0-9]{1,2}:\\d\\d))?");
+    private static final Pattern DAY=Pattern.compile("(?:星期|周)([一二三四五六日天])");
+    private static final Pattern TEACHER=Pattern.compile("(?:任课)?教师\\s*[:：]\\s*([^\\s]+)");
+    private static final Pattern ITEM=Pattern.compile("(?i)\\bclass\\s*=\\s*['\"][^'\"]*\\bitem-box\\b[^'\"]*['\"]");
+    private static IllegalArgumentException incomplete(){
+        return new IllegalArgumentException("课表格式不完整，已停止同步，请检查节次和课程信息");
+    }
+    private static int[] sections(String text){
+        Matcher m=SECTIONS.matcher(text);
+        if(!m.find())return null;
+        int a=Integer.parseInt(m.group(1)), b=m.group(2)==null?a:Integer.parseInt(m.group(2));
+        if(a<1||b<a||b>ClassRules.MAX)throw incomplete();
+        return new int[]{a,b};
+    }
+    private static String iconText(Element box,String icon){
+        for(Element tag:box.select("span")){
+            for(org.jsoup.nodes.Attribute attr:tag.attributes())
+                if(attr.getValue().contains(icon))return tag.text();
+            Element image=tag.selectFirst("img");
+            if(image!=null&&image.attr("src").contains(icon))return tag.text();
         }
-        ArrayList<Course> arrayList = new ArrayList();
-        Matcher matcher = Pattern.compile("<tr[^>]*>(.*?)</tr>", 32).matcher(str);
-        while (matcher.find()) {
-            String strGroup = matcher.group(1);
-            ArrayList arrayList2 = new ArrayList();
-            Matcher matcher2 = Pattern.compile("<td[^>]*>(.*?)</td>", 32).matcher(strGroup);
-            while (matcher2.find()) {
-                arrayList2.add(matcher2.group(1));
-            }
-            if (arrayList2.size() >= 2) {
-                String strStripTags = stripTags((String) arrayList2.get(0));
-                if (strStripTags.startsWith("备注")) {
-                    kbResult.remark = stripTags((String) arrayList2.get(1));
-                } else {
-                    int[] secText = parseSecText(strStripTags);
-                    if (secText[0] > 0) {
-                        KbRow kbRow = new KbRow();
-                        kbRow.startSection = secText[0];
-                        kbRow.endSection = secText[1];
-                        kbRow.timeText = extractTime(strStripTags);
-                        kbRow.label = secText[0] + "-" + secText[1] + "节";
-                        if (!hasRow(kbResult.rows, kbRow.startSection, kbRow.endSection)) {
-                            kbResult.rows.add(kbRow);
-                        }
+        return "";
+    }
+    private static void row(KbResult result,int[] sec,String title){
+        if(sec==null)return;
+        Matcher m=TIME.matcher(title.replace('：',':'));
+        String time=m.find()?m.group(1)+(m.group(2)==null?"":"-"+m.group(2)):"";
+        for(KbRow r:result.rows)if(r.startSection==sec[0]&&r.endSection==sec[1]){
+            if(r.timeText.isEmpty())r.timeText=time;
+            return;
+        }
+        KbRow r=new KbRow();r.startSection=sec[0];r.endSection=sec[1];r.timeText=time;
+        r.label=(sec[0]==sec[1]?String.valueOf(sec[0]):sec[0]+"-"+sec[1])+"节";
+        result.rows.add(r);
+    }
+    public static KbResult parseKbHtml(String html){
+        KbResult result=new KbResult();
+        if(html==null||html.trim().isEmpty())return result;
+        // Responses can be a document, a complete table, or just a list of rows.
+        Element doc=Jsoup.parse("<table>"+html+"</table>");
+        // Account for every marked course, including malformed blocks outside a data cell.
+        Set<List<Object>> unique=new HashSet<>();
+        int consumed=0;
+        for(Element tr:doc.select("tr")){
+            Elements cells=tr.children();
+            if(cells.size()<2)continue;
+            String title=cells.first().text();
+            if(title.startsWith("备注")){result.remark=cells.get(1).text();continue;}
+            int[] slot=sections(title);
+            row(result,slot,title);
+            int day=1;
+            for(int i=1;i<cells.size();i++){
+                Element cell=cells.get(i);
+                for(Element box:cell.select(".item-box")){
+                    if(box.closest("tr")!=tr)continue;
+                    Element name=box.selectFirst("p");
+                    if(name==null||name.text().isEmpty()||TEACHER.matcher(name.text()).lookingAt())throw incomplete();
+                    Course c=new Course();c.name=name.text();
+                    String text=box.text();
+                    int[] sec=sections(text);
+                    if(sec==null)sec=slot;
+                    if(sec==null)throw incomplete();
+                    if(slot==null)row(result,sec,title);
+                    c.startSection=sec[0];c.endSection=sec[1];
+                    Matcher weekday=DAY.matcher(text);
+                    c.dayOfWeek=weekday.find()?Math.min(7," 一二三四五六日天".indexOf(weekday.group(1))):day;
+                    if(c.dayOfWeek<1||c.dayOfWeek>7)throw incomplete();
+                    Matcher teacher=TEACHER.matcher(text);
+                    if(teacher.find())c.teacher=teacher.group(1);
+                    else{
+                        Element outside=cell.clone();outside.select(".item-box").remove();
+                        Matcher common=TEACHER.matcher(outside.text());
+                        if(common.find())c.teacher=common.group(1);
                     }
-                    for (int i = 1; i < arrayList2.size() && i <= 7; i++) {
-                        String str2 = (String) arrayList2.get(i);
-                        if (str2 != null && str2.contains("item-box")) {
-                            String strFirstMatch = firstMatch(str2, "教师：([^<]*)</p>");
-                            String strFirstMatch2 = firstMatch(str2, "<p>教师：([^<]*)</p>");
-                            if (!strFirstMatch2.isEmpty()) {
-                                strFirstMatch = strFirstMatch2;
-                            }
-                            Iterator<String> it = splitBlocks(str2).iterator();
-                            while (it.hasNext()) {
-                                Course block = parseBlock(it.next());
-                                if (block != null) {
-                                    if (block.teacher.isEmpty()) {
-                                        block.teacher = strFirstMatch;
-                                    }
-                                    if (block.startSection <= 0) {
-                                        block.startSection = secText[0];
-                                        block.endSection = secText[1];
-                                    }
-                                    if (block.dayOfWeek <= 0) {
-                                        block.dayOfWeek = i;
-                                    }
-                                    arrayList.add(block);
-                                }
-                            }
-                        }
-                    }
+                    c.room=iconText(box,"item1.png");
+                    c.weeks=iconText(box,"item3.png");
+                    if(c.weeks.isEmpty())c.weeks=ClassRules.label(text);
+                    if(unique.add(Arrays.<Object>asList(c.name,c.teacher,c.room,c.weeks,c.dayOfWeek,c.startSection,c.endSection)))
+                        result.courses.add(c);
+                    consumed++;
                 }
+                String span=cell.attr("colspan");
+                day+=span.matches("[1-7]")?Integer.parseInt(span):1;
             }
         }
-        kbResult.rows.sort(new Comparator() { // from class: com.hltz.classreminder.ScheduleParser$$ExternalSyntheticLambda0
-            @Override // java.util.Comparator
-            public final int compare(Object obj, Object obj2) {
-                return Integer.compare(((ScheduleParser.KbRow) obj).startSection, ((ScheduleParser.KbRow) obj2).startSection);
-            }
-        });
-        ArrayList arrayList3 = new ArrayList();
-        HashSet hashSet = new HashSet();
-        for (Course course : arrayList) {
-            if (hashSet.add(course.name + "|" + course.dayOfWeek + "|" + course.startSection + "|" + course.endSection + "|" + course.room + "|" + course.weeks)) {
-                arrayList3.add(course);
-            }
-        }
-        kbResult.courses = arrayList3;
-        return kbResult;
-    }
-
-    private static boolean hasRow(List<KbRow> list, int i, int i2) {
-        for (KbRow kbRow : list) {
-            if (kbRow.startSection == i && kbRow.endSection == i2) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static String extractTime(String str) {
-        Matcher matcher = Pattern.compile("(\\d{1,2}:\\d{2})\\s*[-~—]\\s*(\\d{1,2}:\\d{2})").matcher(str);
-        if (matcher.find()) {
-            return matcher.group(1) + "-" + matcher.group(2);
-        }
-        Matcher matcher2 = Pattern.compile("(\\d{1,2}:\\d{2})").matcher(str);
-        return matcher2.find() ? matcher2.group(1) : "";
-    }
-
-    private static List<String> splitBlocks(String str) {
-        ArrayList arrayList = new ArrayList();
-        Matcher matcher = Pattern.compile("<div[^>]*class='item-box'[^>]*>", 32).matcher(str);
-        ArrayList arrayList2 = new ArrayList();
-        while (matcher.find()) {
-            arrayList2.add(Integer.valueOf(matcher.start()));
-        }
-        int i = 0;
-        while (i < arrayList2.size()) {
-            int iIntValue = ((Integer) arrayList2.get(i)).intValue();
-            i++;
-            arrayList.add(str.substring(iIntValue, i < arrayList2.size() ? ((Integer) arrayList2.get(i)).intValue() : str.length()));
-        }
-        return arrayList;
-    }
-
-    private static Course parseBlock(String str) {
-        Course course = new Course();
-        Matcher matcher = Pattern.compile("<p>([^<]*)</p>", 32).matcher(str);
-        if (matcher.find()) {
-            course.name = matcher.group(1).trim();
-        }
-        if (course.name.isEmpty()) {
-            return null;
-        }
-        int[] secText = parseSecText(str);
-        course.startSection = secText[0];
-        course.endSection = secText[1];
-        course.room = cleanRoom(firstMatch(str, "item1\\.png'>([^<]*)</span>"));
-        course.weeks = firstMatch(str, "item3\\.png'>([^<]*)</span>");
-        if (course.weeks.isEmpty()) {
-            course.weeks = ClassRules.label(str);
-        }
-        String strFirstMatch = firstMatch(str, "星期(.)");
-        if (strFirstMatch.isEmpty()) {
-            strFirstMatch = firstMatch(str, "周(.)");
-        }
-        course.dayOfWeek = dayOfWeek(strFirstMatch);
-        return course;
-    }
-
-    private static int[] parseSecText(String str) {
-        Matcher matcher = Pattern.compile("(\\d{1,2})\\s*~\\s*(\\d{1,2})\\s*(?:小)?节").matcher(str);
-        if (matcher.find()) {
-            try {
-                return new int[]{Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2))};
-            } catch (Exception e) {
-            }
-        }
-        Matcher matcher2 = Pattern.compile("\\((\\d{1,2})\\s*[,，]\\s*(\\d{1,2})\\s*小节\\)").matcher(str);
-        if (matcher2.find()) {
-            try {
-                return new int[]{Integer.parseInt(matcher2.group(1)), Integer.parseInt(matcher2.group(2))};
-            } catch (Exception e2) {
-            }
-        }
-        Matcher matcher3 = Pattern.compile("(\\d{1,2})\\s*[,，]\\s*(\\d{1,2})\\s*小节").matcher(str);
-        if (matcher3.find()) {
-            try {
-                return new int[]{Integer.parseInt(matcher3.group(1)), Integer.parseInt(matcher3.group(2))};
-            } catch (Exception e3) {
-            }
-        }
-        return new int[]{0, 0};
-    }
-
-    private static int dayOfWeek(String str) {
-        String[] strArr = {"一", "二", "三", "四", "五", "六", "日"};
-        for (int i = 0; i < 7; i++) {
-            if (str != null && str.contains(strArr[i])) {
-                return i + 1;
-            }
-        }
-        return 0;
-    }
-
-    private static String stripTags(String str) {
-        return str == null ? "" : str.replaceAll("<[^>]+>", " ").replace("&nbsp;", " ").trim();
-    }
-
-    private static String firstMatch(String str, String str2) {
-        Matcher matcher = Pattern.compile(str2, 32).matcher(str);
-        return matcher.find() ? matcher.group(1).trim() : "";
-    }
-
-    private static String cleanRoom(String str) {
-        return str == null ? "" : str.replace("&nbsp;", " ").trim();
+        if(consumed!=doc.select(".item-box").size()||consumed==0&&ITEM.matcher(html).find())throw incomplete();
+        result.rows.sort(Comparator.comparingInt(r->r.startSection));
+        return result;
     }
 
     public static String extractSjms(String str) {
         if(str.startsWith("classflow:table "))return "classflow:table";
-        Matcher matcher = Pattern.compile("data-value=\"([A-Fa-f0-9]{32})\"").matcher(str);
+        Matcher matcher = Pattern.compile("(?i)data-value\\s*=\\s*['\"]([A-Fa-f0-9]{32})['\"]").matcher(str);
         return matcher.find() ? matcher.group(1) : "";
     }
 
@@ -224,17 +129,17 @@ public class ScheduleParser {
     }
 
     public static String extractFirstWeekDate(String str) {
-        Matcher matcher = Pattern.compile("<option value=\"([0-9]{4}-[0-9]{2}-[0-9]{2})\"[^>]*>\\s*第一周").matcher(str);
+        Matcher matcher = Pattern.compile("(?i)<option\\b[^>]*?\\svalue\\s*=\\s*['\"]([0-9]{4}-[0-9]{2}-[0-9]{2})['\"][^>]*>\\s*第一周").matcher(str);
         if (matcher.find()) {
             return matcher.group(1);
         }
-        Matcher matcher2 = Pattern.compile("<option value=\"([0-9]{4}-[0-9]{2}-[0-9]{2})\"").matcher(str);
+        Matcher matcher2 = Pattern.compile("(?i)<option\\b[^>]*?\\svalue\\s*=\\s*['\"]([0-9]{4}-[0-9]{2}-[0-9]{2})['\"]").matcher(str);
         return matcher2.find() ? matcher2.group(1) : "";
     }
 
     public static List<WeekInfo> extractWeeks(String str) {
-        ArrayList arrayList = new ArrayList();
-        Matcher matcher = Pattern.compile("<option value=\"([0-9]{4}-[0-9]{2}-[0-9]{2})\"[^>]*>\\s*第([0-9一二三四五六七八九十两]+)周").matcher(str);
+        List<WeekInfo> arrayList = new ArrayList<>();
+        Matcher matcher = Pattern.compile("(?i)<option\\b[^>]*?\\svalue\\s*=\\s*['\"]([0-9]{4}-[0-9]{2}-[0-9]{2})['\"][^>]*>\\s*第([0-9一二三四五六七八九十两]+)周").matcher(str);
         int i = 0;
         while (matcher.find()) {
             i++;

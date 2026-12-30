@@ -14,7 +14,7 @@ public final class ClassRules {
     }
     public static boolean included(String text,int week){
         if(text==null||text.trim().isEmpty()||week==0)return true;
-        String s=text.replaceAll("[\\s第次()（）]","").replaceAll("[，、;；]",",").replaceAll("[~～至—–]","-");
+        String s=text.replaceFirst("^\\s*(?:上课周次|教学周次|周次|教学周)\\s*[:：]?\\s*","").replaceAll("[\\s第次()（）]","").replaceAll("[，、;；]",",").replaceAll("[~～至—–]","-");
         if(s.equals("单周")||s.equals("双周"))return (week%2==1)==s.startsWith("单");
         // Each group may have its own parity, e.g. 1-8周(单),10-16周(双).
         boolean parsed=false;
@@ -48,6 +48,24 @@ public final class ClassRules {
         if(minutes(school)>=0)return school;
         return n>0&&n<=12?DEFAULT[(n-1)/2]:"";
     }
+    // Even sections without their own time inherit the preceding section.
+    public static int conflict(String[] custom,String[] school){
+        int last=0,finish=-1,latestCustom=0;
+        for(int n=1;n<custom.length;n++){
+            boolean changed=minutes(custom[n])>=0;
+            if(n%2==0&&!changed&&minutes(school[n])<0)continue;
+            String range=resolve(n,custom[n],school[n]);
+            int start=minutes(range);
+            if(start<0)continue;
+            if(start<finish&&(changed||latestCustom==last&&last!=0))return changed?n:last;
+            if(changed)latestCustom=n;
+            last=n;
+            String[] parts=range.split("-");
+            finish=parts.length==2?Math.max(start+1,minutes(parts[1])):start+1;
+        }
+        return 0;
+    }
+    public static final String CONFLICT="时间与其他节次重叠或顺序颠倒，请调整起止时间";
     public static String normalize(String input){
         String s=input.trim().replace('：',':').replaceAll("[~～至—–]","-").replaceAll("\\s+","");
         if(s.isEmpty())return "";

@@ -2,7 +2,7 @@ package com.hltz.classreminder;
 import java.net.*;
 class FeedbackTest {
     public static void main(String[] args)throws Exception{
-        for(String version:new String[]{"Android 4.2.17","Windows 1.1.9"}){
+        for(String version:new String[]{"Android 4.2.18","Windows 1.1.10"}){
             String sensitive="张三 123456 password token https://private/?cookie=abc";
             Throwable failure=new java.net.SocketTimeoutException(sensitive);
             failure.initCause(new Exception(sensitive));

@@ -6,6 +6,21 @@ import android.view.*;
 import android.widget.*;
 
 public final class ClassTimes {
+    // Refresh the 14-day window even during a long break without any lessons.
+    public static void renew(Context c,boolean empty){
+        AlarmManager alarms=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+        if(alarms==null)return;
+        Intent i=new Intent().setClassName(c,"com.hltz.classreminder.BootReceiver")
+            .setAction("com.hltz.classreminder.RENEW");
+        PendingIntent renewal=PendingIntent.getBroadcast(c,0,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        if(empty){alarms.cancel(renewal);return;}
+        long week=7*AlarmManager.INTERVAL_DAY;
+        alarms.setInexactRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            android.os.SystemClock.elapsedRealtime()+week,week,renewal);
+    }
+    public static int alarmId(java.util.Calendar day,int courseIndex){
+        return 1000000+courseIndex*400+day.get(java.util.Calendar.DAY_OF_YEAR);
+    }
     private static String key(Context c,int n){return "bell."+Schools.school(c)+"."+n;}
     private static String school(Context c,int n){
         for(ScheduleParser.KbRow row:new Store(c).loadKbRows())
@@ -53,15 +68,19 @@ public final class ClassTimes {
         dialog.getButton(-3).setOnClickListener(v->{for(int i=1;i<inputs.length;i++)inputs[i].setText("");});
         dialog.getButton(-1).setOnClickListener(v->{
             SharedPreferences.Editor editor=prefs.edit();
+            String[] values=new String[inputs.length],schoolTimes=new String[inputs.length];
             for(int i=1;i<inputs.length;i++)try{
                 String value=ClassRules.normalize(inputs[i].getText().toString());
+                values[i]=value;schoolTimes[i]=school(a,i);
                 if(value.isEmpty())editor.remove(key(a,i));else editor.putString(key(a,i),value);
             }catch(IllegalArgumentException e){inputs[i].requestFocus();inputs[i].setError(e.getMessage());return;}
+            int conflict=ClassRules.conflict(values,schoolTimes);
+            if(conflict!=0){inputs[conflict].requestFocus();inputs[conflict].setError(ClassRules.CONFLICT);return;}
             if(!PrivateStore.available())return;
             editor.putInt("alarmEpoch",prefs.getInt("alarmEpoch",0)+1).apply();
             dialog.dismiss();
             ((MainActivity)a).redrawWeek();
-            try{ReminderScheduler.scheduleAll(a);Rain.schedule();}
+            try{ReminderScheduler.scheduleAll(a);Rain.refresh();}
             catch(RuntimeException e){Toast.makeText(a,"时间已保存，请检查提醒权限",Toast.LENGTH_LONG).show();}
         });
     }

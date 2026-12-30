@@ -41,6 +41,10 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
         if(a instanceof MainActivity)screen=(MainActivity)a;
     }
     public void onActivityResumed(Activity a){
+        if(a==screen&&!PrivateStore.available()){
+            if(pending)PrivateStore.recover(a);
+            pending=false;return;
+        }
         if(a==screen)UpdateCheck.resume(a,pending);
         if(pending && a==screen){
             pending=false;
@@ -119,7 +123,7 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
                         db.saveCourses(merged);
 
                         if(screen!=null && !screen.isFinishing())screen.redrawWeek();
-                        try{ReminderScheduler.scheduleAll(a.getApplicationContext());}
+                        try{ReminderScheduler.scheduleAll(a.getApplicationContext());Rain.refresh();}
                         catch(RuntimeException e){notice(manual,"课表已更新，提醒未能重排");return;}
                         notice(manual,"第"+week+"周已刷新");
                     };

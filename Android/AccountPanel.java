@@ -87,13 +87,15 @@ public final class AccountPanel {
         edit.putInt("alarmEpoch",prefs.getInt("alarmEpoch",0)+1).apply();
         java.net.CookieHandler jar=java.net.CookieHandler.getDefault();
         if(jar instanceof java.net.CookieManager)((java.net.CookieManager)jar).getCookieStore().removeAll();
+        ClassTimes.renew(host,true);
         host.recreate();
     }
     public static void mark(Context c,Intent i){
+        i.putExtra("scheduleFormat",2);
         i.putExtra("alarmEpoch",store(c).getInt("alarmEpoch",0));
     }
     public static boolean accept(Context c,Intent i){
         SharedPreferences p=store(c);
-        return signedIn(p) && i.getIntExtra("alarmEpoch",0)==p.getInt("alarmEpoch",0);
+        return signedIn(p) && i.getIntExtra("scheduleFormat",0)==2 && i.getIntExtra("alarmEpoch",0)==p.getInt("alarmEpoch",0);
     }
 }

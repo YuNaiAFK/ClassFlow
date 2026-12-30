@@ -345,6 +345,10 @@ public final class Shell {
         ((MainActivity)a).accountPanel=new AccountPanel(this,settings);
         Rain.install(this,settings);
         ClassTimes.install(this,settings);
+        if(!PrivateStore.available()){
+            Button recovery=new Button(a);recovery.setText("恢复本地数据");style(recovery);
+            recovery.setOnClickListener(v->PrivateStore.recover(a));settings.addView(recovery,0);
+        }
         if(Schools.web(a)&&new Store(a).loadCourses().isEmpty()){
             schedule.setVisibility(GONE);notes.setVisibility(GONE);body.addView(webPage(),0);
         }

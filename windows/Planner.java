@@ -47,6 +47,10 @@ final class Planner {
         committed=snapshot();
         if(!encrypted)save();
     }
+    static Path archive(Path file)throws IOException{
+        Path backup=file.resolveSibling("planner-backup-"+UUID.randomUUID()+".properties");
+        return Files.move(file,backup);
+    }
     private Planner(Planner source){file=source.file;restore(source);}
     Planner snapshot(){return new Planner(this);}
     void restore(Planner source){

@@ -363,7 +363,7 @@ public class DesktopApp extends JFrame {
         report(null);
     }
     void report(Feedback.Log log){
-        String version="Windows 1.1.9";
+        String version="Windows 1.1.10";
         String link=log==null?Feedback.link(version):log.link(version);
         String notice=log==null?Feedback.NOTICE:log.preview(version)+Feedback.HELP;
         String[] choices={"前往 GitHub",log==null?"复制链接":"复制日志","取消"};
@@ -407,6 +407,13 @@ public class DesktopApp extends JFrame {
             String[] values=new String[inputs.length];int n=1;
             try{for(;n<inputs.length;n++)values[n]=ClassRules.normalize(inputs[n].getText());}
             catch(IllegalArgumentException e){message("第 "+n+" 节："+e.getMessage());inputs[n].scrollRectToVisible(inputs[n].getBounds());continue;}
+            String[] schoolTimes=new String[inputs.length];
+            for(n=1;n<inputs.length;n++)schoolTimes[n]=db.get("slot"+n);
+            int conflict=ClassRules.conflict(values,schoolTimes);
+            if(conflict!=0){
+                message("第 "+conflict+" 节："+ClassRules.CONFLICT);
+                ((JComponent)inputs[conflict].getParent()).scrollRectToVisible(inputs[conflict].getBounds());continue;
+            }
             for(n=1;n<inputs.length;n++){
                 String key=services.bellKey(n);
                 if(values[n].isEmpty())db.p.remove(key);else db.put(key,values[n]);
@@ -491,7 +498,7 @@ public class DesktopApp extends JFrame {
         report.add(button("问题反馈",true,this::feedback),"East");
         JPanel middle=panel(new BorderLayout());middle.add(report,"North");page.add(middle);
         JPanel notes=panel(new GridLayout(0,1,5,8));pad(notes,20,0);
-        notes.add(text("课表通   /   Windows  1.1.9",16,ink));
+        notes.add(text("课表通   /   Windows  1.1.10",16,ink));
         notes.add(text("勾选记住登录后，密码由当前 Windows 用户加密保存。退出登录可清除。",14,muted));
         notes.add(text("最小化后仍可提醒，关闭窗口即退出。所有学校均支持上课提醒和降雨提醒。",14,muted));
         page.add(notes,"South");
@@ -685,7 +692,23 @@ public class DesktopApp extends JFrame {
         SwingUtilities.invokeLater(()->{
             try{
                 Path dir=Path.of(System.getenv("LOCALAPPDATA"),"ClassFlow");
-                DesktopApp app=new DesktopApp(new Planner(dir.resolve("planner.properties")));app.setVisible(true);app.services.start();
+                Path file=dir.resolve("planner.properties");
+                Planner planner;
+                while(true){
+                    try{planner=new Planner(file);break;}
+                    catch(IOException|IllegalArgumentException|DateTimeException failure){
+                        Object[] choices={"重试","打开数据文件夹","保留原文件并新建","退出"};
+                        int action=JOptionPane.showOptionDialog(null,"无法读取本机数据。请确认使用原 Windows 账户，检查文件权限和剩余空间。","课表通 · 恢复数据",-1,2,null,choices,choices[0]);
+                        if(action<0||action==3)return;
+                        if(action==1){if(Files.isDirectory(dir))Desktop.getDesktop().open(dir.toFile());continue;}
+                        if(action==2&&Files.isRegularFile(file)&&JOptionPane.showConfirmDialog(null,
+                            "旧文件将改名保留，无法用新密钥解密。新课表需要重新同步，手动课程不会自动恢复。继续？","新建本地数据",0,2)==0){
+                            Path backup=Planner.archive(file);
+                            JOptionPane.showMessageDialog(null,"已保留原文件："+backup);
+                        }
+                    }
+                }
+                DesktopApp app=new DesktopApp(planner);app.setVisible(true);app.services.start();
             }catch(Exception e){JOptionPane.showMessageDialog(null,"课表通启动失败："+e.getMessage());System.exit(1);}
         });
     }

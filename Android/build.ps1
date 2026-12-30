@@ -13,10 +13,8 @@ if(!(Test-Path $html)){
     curl.exe -fsSL https://repo.maven.apache.org/maven2/org/jsoup/jsoup/1.18.3/jsoup-1.18.3.jar -o "$t/jsoup.jar"
     Copy-Item "$t/jsoup.jar" $html
 }
-javac --release 8 -Xlint:-options -encoding UTF-8 -cp $lib -d "$t/api" "$j/Course.java" "$j/WeekInfo.java" "$j/ClassRules.java" "$j/ScheduleParser.java"
-New-Item -Type Directory -Force "$t/classes/com/hltz/classreminder"|Out-Null
-Move-Item "$t/api/com/hltz/classreminder/ClassRules.class" "$t/classes/com/hltz/classreminder/"
-javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$lib;$t/api;$t/classes;$html" -d "$t/classes" Api.java LocalCipher.java PrivateStore.java ClassTimes.java Rain.java "$j/WeatherPlace.java" HualiWeb.java "$j/WebResult.java" "$j/Feedback.java" AccountPanel.java Schools.java "$j/CampusClient.java" SchoolClient.java Shell.java Tabs.java WeekData.java WeekRefresh.java Releases.java UpdateCheck.java ApkTransfer.java DownloadActivity.java UpdateProvider.java "$j/Score.java" "$j/ScoreParser.java" "$j/ScoreTerms.java" ScoreFilter.java "$j/ScoreStats.java" ScoreSnapshot.java
+javac --release 8 -Xlint:-options -encoding UTF-8 -cp $lib -d "$t/api" "$j/Course.java" "$j/WeekInfo.java"
+javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$lib;$t/api;$html" -d "$t/classes" "$j/ClassRules.java" "$j/ScheduleParser.java" Api.java LocalCipher.java PrivateStore.java ClassTimes.java Rain.java "$j/WeatherPlace.java" HualiWeb.java "$j/WebResult.java" "$j/Feedback.java" AccountPanel.java Schools.java "$j/CampusClient.java" SchoolClient.java Shell.java Tabs.java WeekData.java WeekRefresh.java Releases.java UpdateCheck.java ApkTransfer.java DownloadActivity.java UpdateProvider.java "$j/Score.java" "$j/ScoreParser.java" "$j/ScoreTerms.java" ScoreFilter.java "$j/ScoreStats.java" ScoreSnapshot.java
 javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$html;$t/api;$t/classes" -d "$t/tests" WeekTest.java "$j/ScoreTest.java" "$j/SchoolTest.java" "$j/FeedbackTest.java"
 java -ea -cp "$html;$t/api;$t/classes;$t/tests" com.hltz.classreminder.WeekTest
 java -ea -cp "$html;$t/api;$t/classes;$t/tests" com.hltz.classreminder.ScoreTest

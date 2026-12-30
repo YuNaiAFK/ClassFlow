@@ -33,6 +33,13 @@ class DesktopTest {
         assert reopened.get("owner").equals("example_user")&&reopened.remote.getFirst().name.equals("example_course");
         assert reopened.scores.getFirst().name.equals("example_grade");
         reopened.clear();reopened.rollback();assert reopened.remote.size()==1&&reopened.scores.size()==1;
+        Path damaged=dir.resolve("unreadable.properties");
+        String saved="ClassFlow-DPAPI-1:invalid!";
+        Files.writeString(damaged,saved);
+        try{new Planner(damaged);throw new AssertionError("damaged data not rejected");}
+        catch(java.io.IOException expected){assert Files.readString(damaged).equals(saved);}
+        Path backup=Planner.archive(damaged);
+        assert Files.readString(backup).equals(saved)&&Files.notExists(damaged);
         Planner model=new Planner(file);
         model.start=LocalDate.now().with(DayOfWeek.MONDAY).minusWeeks(3);
         for(int i=0;i<5;i++){
@@ -76,6 +83,11 @@ class DesktopTest {
                     assert a.services.due(time).size()==1;
                     assert a.services.due(time).isEmpty();
                 }
+                db.put("slot1","00:10");db.put("rain",false);a.services.sent.clear();
+                LocalDateTime beforeMonday=db.start.atStartOfDay().minusMinutes(5);
+                assert a.services.due(beforeMonday).getFirst().contains("明天");
+                assert a.services.due(beforeMonday.plusMinutes(6)).isEmpty();
+                db.p.remove("slot1");
                 sample.startSection=13;sample.endSection=14;
                 db.put("rain",false);
                 LocalDateTime late=db.start.atTime(21,10);

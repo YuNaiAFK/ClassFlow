@@ -161,6 +161,12 @@ final class HualiWeb {
         web.evaluateJavascript("window.__classflowResult && window.__classflowResult.value",r->{
             if(done || ticket!=generation)return;
             if("\"wait\"".equals(r) && n<(portal()?240:120)){UI.postDelayed(()->poll(ticket,n+1),300);return;}
+            if("\"identity\"".equals(r)){
+                coursePart=scorePart=marker="";
+                if(silent()){close();return;}
+                info.setText("检测到多个学号，已停止合并。请重新登录并确认账号。");
+                resume.setText("重试");resume.setEnabled(true);return;
+            }
             if(r!=null&&r.startsWith("\"cf:")&&r.endsWith("\"")){
                 int mark=r.lastIndexOf('#');
                 String next=mark<0?"":r.substring(mark,r.length()-1);

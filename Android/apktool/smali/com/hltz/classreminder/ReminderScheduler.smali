@@ -207,6 +207,7 @@
 
     move-result v5
 
+    invoke-static {v0, v5}, Lcom/hltz/classreminder/ClassTimes;->renew(Landroid/content/Context;Z)V
     if-eqz v5, :cond_0
 
     goto/16 :goto_6
@@ -420,9 +421,8 @@
     invoke-virtual {v2, v5, v4}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
 
     .line 58
-    mul-int/lit8 v4, v13, 0x64
-
-    add-int/2addr v4, v7
+    invoke-static {v10, v13}, Lcom/hltz/classreminder/ClassTimes;->alarmId(Ljava/util/Calendar;I)I
+    move-result v4
 
     .line 59
     const/high16 v5, 0xc000000

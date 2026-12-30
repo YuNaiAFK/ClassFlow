@@ -118,6 +118,11 @@ sealed class HualiWeb : Form {
                 if(IsDisposed||serial!=generation)return;
                 var result=await web.ExecuteScriptAsync("window.__classflowResult && window.__classflowResult.value");
                 if(result=="\"wait\"")continue;
+                if(result=="\"identity\""){
+                    coursePart=scorePart=marker="";
+                    if(HiddenTask){Environment.ExitCode=2;Close();return;}
+                    message="检测到多个学号，已停止合并。请重新登录并确认账号。";resume.Text="重试";break;
+                }
                 if(result=="\"calendar\"")message="请打开含第一周日期的学期课表";
                 if(result=="\"tables\"")message="请打开学期课表或成绩查询，使用完整列表。";
                 if(result.StartsWith("\"cf:")&&result.EndsWith("\"")&&serial==generation){

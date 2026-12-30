@@ -30,6 +30,12 @@ async function check(school,task,tables,calendar="第一周：2026-09-07"){
         const special=table([["课程名称","星期","上课节次","周次","上课时间"],["实验","周三","13-14","1-8周(单)，9-16周(双)","21:10-22:30"]]);
         const mixed=decodeURIComponent(await check(id,"all",[special]));
         assert(mixed.includes("第1,3,5,7,10,12,14,16周")&&mixed.includes("13~14节 21:10-22:30"));
+        const byDate=await check(id,"all",[list],"第一周：2026-09-07 学期结束日期：2027-01-24");
+        assert(decodeURIComponent(byDate).includes(">第20周</option>"));
+        if(id>=3){
+            assert((await check(id,"all",[list],"第一周：2026-09-07 学号 TEST0001；")).endsWith("#TEST0001"));
+            assert.equal(await check(id,"all",[list],"第一周：2026-09-07 学号：TEST0001 学号：TEST0002"),"identity");
+        }
         const extended=await check(id,"all",[list],"第一周：2026-09-07 本学期共20周");
         assert(decodeURIComponent(extended).includes(">第20周</option>"));
         assert.equal(await check(id,"all",[list],""),"calendar");

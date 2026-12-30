@@ -113,7 +113,7 @@ final class Services {
                 checking=false;
                 try{
                     Release r=get();if(r==null)throw new IOException();
-                    if(java.lang.module.ModuleDescriptor.Version.parse(r.version).compareTo(java.lang.module.ModuleDescriptor.Version.parse("1.1.9"))<=0){
+                    if(java.lang.module.ModuleDescriptor.Version.parse(r.version).compareTo(java.lang.module.ModuleDescriptor.Version.parse("1.1.10"))<=0){
                         if(manual)app.message("当前已是最新版本。");return;
                     }
                     if(JOptionPane.showConfirmDialog(app,"Windows "+r.version+" 正式版可用。现在下载单文件 EXE？","课表通更新",0)==0)download(r);
@@ -243,20 +243,25 @@ final class Services {
     }
     List<String> due(LocalDateTime now){
         List<String> result=new ArrayList<>();
-        int w=(int)java.time.temporal.ChronoUnit.WEEKS.between(db.start,now.toLocalDate())+1;
-        if(now.toLocalDate().isBefore(db.start)||w>53)return result;
+        alertsFor(now,now.toLocalDate(),result);
+        if(now.getHour()>=22)alertsFor(now,now.toLocalDate().plusDays(1),result);
+        return result;
+    }
+    private void alertsFor(LocalDateTime now,LocalDate date,List<String> result){
+        int w=(int)java.time.temporal.ChronoUnit.WEEKS.between(db.start,date)+1;
+        if(date.isBefore(db.start)||w>53)return;
         int lead=db.count("lead")==0?20:db.count("lead");
-        int day=now.getDayOfWeek().getValue();
+        int day=date.getDayOfWeek().getValue();
         for(List<Course> courses:List.of(db.remote,db.local)){
             for(Course c:courses){
                 if(c.dayOfWeek!=day||c.startSection<1||!ScheduleParser.weekIncluded(c.weeks,w))continue;
                 int minutes=ClassRules.minutes(range(c.startSection));
                 if(minutes<0)continue;
-                LocalDateTime time=now.toLocalDate().atStartOfDay().plusMinutes(minutes);
+                LocalDateTime time=date.atStartOfDay().plusMinutes(minutes);
                 long seconds=Duration.between(now,time).getSeconds();
                 if(seconds<=0||seconds>7200)continue;
                 String key=time+c.name+c.room;
-                String info=ClassRules.format(minutes)+"  "+c.name+"  "+c.room;
+                String info=(date.equals(now.toLocalDate())?"":"明天 ")+ClassRules.format(minutes)+"  "+c.name+"  "+c.room;
                 if(db.on("remind")&&seconds<=lead*60&&sent.add(key))result.add(info);
                 if(seconds<=3600&&db.get("rain").equals("true")){
                     int chance=0;
@@ -266,13 +271,14 @@ final class Services {
                 }
             }
         }
-        return result;
     }
     void tick(){
         LocalDateTime now=LocalDateTime.now();
         if(!today.equals(now.toLocalDate())){
             if(app.week!=0)app.week=db.preferred();
-            today=now.toLocalDate();sent.clear();app.draw();
+            today=now.toLocalDate();
+            sent.removeIf(k->!k.startsWith(today.toString())&&!k.startsWith("rain"+today));
+            app.draw();
         }
         if(db.get("rain").equals("true"))weather();
         var alerts=due(now);

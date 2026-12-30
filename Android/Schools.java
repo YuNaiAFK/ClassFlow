@@ -72,7 +72,7 @@ public final class Schools {
                             Feedback.record(Feedback.Operation.WEB,new java.io.IOException("未读取到完整课表和成绩"));
                             message+="，可在问题反馈查看日志";
                         }
-                        if(schedule)try{ReminderScheduler.scheduleAll(host);}catch(RuntimeException e){message+="，请重新设置提醒";}
+                        if(schedule)try{ReminderScheduler.scheduleAll(host);Rain.refresh();}catch(RuntimeException e){message+="，请重新设置提醒";}
                         Toast.makeText(host,message,Toast.LENGTH_LONG).show();
                         host.getIntent().putExtra("showImportedGrades",filter!=null||!schedule);
                         host.recreate();

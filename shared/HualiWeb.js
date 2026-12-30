@@ -10,7 +10,7 @@
         const date=d=>d.toISOString().slice(0,10);
         const day=n=>Number(n)||" 一二三四五六日天".indexOf(n);
         const lessons=[],marks=[];
-        let end=0,term,start,identified=!!tableLogin||!!window.__classflowTablePortal,invalid=false;
+        let end=0,term,start,finalDay,identified=!!tableLogin||!!window.__classflowTablePortal,invalid=false;
         function lesson(name,d,slot,w,room,teacher,hours=""){
             const sec=slot.match(/(\d{1,2})(?:\s*[-~至—,，]\s*(\d{1,2}))?/);
             if(!name||!sec||d<1||d>8){invalid=true;return;}
@@ -40,6 +40,13 @@
             if(t&&!term)term=t[1]+"-"+t[2]+"-"+day(t[3]);
             const total=text.match(/(?:教学周数|学期周数|总周数|本学期共|共计|共)\s*[:：]?\s*(\d{1,2})\s*(?:个教学)?周/);
             if(total&&+total[1]<=53)end=Math.max(end,+total[1]);
+            const length=text.match(/(?:总教学周数|学期总周数|教学周数|总周数|学期周数)\s*[:：]\s*(\d{1,2})(?!\d)/);
+            if(length&&+length[1]<=53)end=Math.max(end,+length[1]);
+            const last=text.match(/(?:学期结束日期|学期结束时间|教学结束日期|学期截止日期)\s*[:：]?\s*(20\d\d)[年./-](\d{1,2})[月./-](\d{1,2})/);
+            if(last){
+                const candidate=new Date(Date.UTC(+last[1],last[2]-1,+last[3]));
+                if(candidate.getUTCMonth()===last[2]-1&&candidate.getUTCDate()===+last[3])finalDay=candidate;
+            }
             const first=text.match(/(?:开学日期|学期开始日期|第[一1]周(?:周一|星期一)?)\s*[:：(\[（]?\s*(20\d\d)[年./-](\d{1,2})[月./-](\d{1,2})/);
             if(!first&&!start&&t){
                 const current=text.match(/(?:当前|本周为|今天是)\s*(?:是|为)?\s*第(\d{1,2})周/);
@@ -97,6 +104,11 @@
         if(!identified&&!lessons.length)return null;
         let schedule="",grades="";
         if(!invalid&&lessons.length&&start&&term){
+            if(finalDay){
+                const monday=Date.UTC(start.getUTCFullYear(),start.getUTCMonth(),start.getUTCDate());
+                const count=Math.floor((+finalDay-monday)/604800000)+1;
+                if(count>0&&count<=53)end=Math.max(end,count);
+            }
             let meta="classflow:table "+term+" ";
             for(let n=1;n<=end;n++)meta+='<option value="'+date(new Date(+start+604800000*(n-1)))+'">第'+n+'周</option>';
             const html=lessons.map(c=>{
@@ -121,9 +133,22 @@
             ["jwc.gzdhxy.com","10.10.0.122"].includes(location.hostname)) : vpn ? location.protocol!=="https:" || !location.hostname.endsWith(suffix) :
               location.origin !== "https://www.hltz.net") return false;
     const weekly=vpn&&/^\d{4}-\d{2}-\d{2}$/.test(task);
-    let owner="";
-    // Only use a single, explicitly labelled student number. Never inspect form values.
-    const tagged=value=>owner&&/^(ok|cf):/.test(value)?value+"#"+owner:value;
+    // Only explicit labels in displayed academic text; never credentials or form values.
+    const owners=new Set();
+    function identify(doc){
+        if(!vpn||!doc.body)return;
+        const text=doc.body.innerText||doc.body.textContent||"";
+        const re=/(?:^|[\s，,；;（(])(?:学生学号|学号|学籍号|学生编号)(?:\s*[:：]\s*|\s+)([A-Za-z0-9_-]{5,32})(?=[\s，,；;）)]|$)/g;
+        let match;
+        while((match=re.exec(text)))owners.add(match[1]);
+        for(const label of doc.querySelectorAll("th,td,dt")){
+            if(!/^(?:学号|学生学号|学籍号|学生编号)[:：]?$/.test((label.textContent||"").trim()))continue;
+            const next=label.nextElementSibling;
+            const id=next&&(next.textContent||"").trim();
+            if(id&&/^[A-Za-z0-9_-]{5,32}$/.test(id))owners.add(id);
+        }
+    }
+    const tagged=value=>owners.size>1?"identity":owners.size===1&&/^(ok|cf):/.test(value)?value+"#"+Array.from(owners)[0]:value;
     let root = "/hlzy_jsxsd/", gradeTable;
     if (vpn||direct) {
         if (window.__classflowResult && window.__classflowResult.value==="wait") return true;
@@ -141,16 +166,8 @@
                 return false;
             }
         }
-        if(vpn){
-            const ids=new Set();
-            for(const doc of docs){
-                const re=/(?:^|\s)学号\s*[:：]\s*([A-Za-z0-9_-]{5,32})(?=\s|$)/g;
-                const text=doc.body&&doc.body.innerText||"";
-                let match;
-                while((match=re.exec(text)))ids.add(match[1]);
-            }
-            if(ids.size===1)owner=Array.from(ids)[0];
-        }
+        docs.forEach(identify);
+        if(owners.size>1){window.__classflowResult={value:"identity"};return true;}
         const detected=readTables(docs);
         if(detected){
             window.__classflowTablePortal=true;
@@ -161,7 +178,7 @@
                 if((!detected.schedule&&/^(个人课表|学生课表|我的课表|学期课表|课表查询)$/.test(label))||
                    (!weekly&&!detected.grades&&/^(学生成绩|我的成绩|成绩查询|个人成绩查询)$/.test(label)))links.push(a.href);
             }
-            const signature=JSON.stringify([location.href,links,detected]);
+            const signature=JSON.stringify([location.href,links,detected,Array.from(owners)]);
             if(window.__classflowTried===signature)return false;
             window.__classflowTried=signature;
             const state=window.__classflowResult={value:"wait"};
@@ -175,6 +192,7 @@
                         if(!r.ok||new URL(r.url).origin!==location.origin)continue;
                         const page=new DOMParser().parseFromString(await r.text(),"text/html");
                         if(page.querySelector("input[type=password]"))continue;
+                        identify(page);
                         pages.push(page);
                         result=readTables(pages)||result;
                     }catch(_){}
@@ -237,6 +255,11 @@
         if (!response.ok || new URL(response.url).origin !== location.origin) throw Error();
         const text = await response.text();
         if (/type\s*=\s*["']?password/i.test(text)) throw Error();
+        if(vpn&&typeof DOMParser!=="undefined"&&/学号|学籍号|学生编号/.test(text)){
+            const page=new DOMParser().parseFromString(text,"text/html");
+            for(const tag of page.querySelectorAll("script,style,form"))tag.remove();
+            identify(page);
+        }
         return text;
     }
     async function run(task) {
@@ -249,9 +272,9 @@
             return "ok:|"+encodeURIComponent(grades);
         }
         const main = await load("framework/xsMainV_new.htmlx?t1=1");
-        const mode = main.match(/data-value="([a-f0-9]{32})"/i);
+        const mode = main.match(/data-value\s*=\s*['"]([a-f0-9]{32})['"]/i);
         const term = main.match(/xnxqid="\+"(\d{4}-\d{4}-\d)/) || main.match(/(\d{4}-\d{4}-\d)/);
-        const weeks = main.match(/<option value="\d{4}-\d{2}-\d{2}"[^>]*>\s*第[0-9一二三四五六七八九十两]+周/g);
+        const weeks = main.match(/<option\b[^>]*?\svalue\s*=\s*['"]\d{4}-\d{2}-\d{2}['"][^>]*>\s*第[0-9一二三四五六七八九十两]+周/gi);
         if (!mode || !term || !weeks || !/^(all|\d{4}-\d{2}-\d{2})$/.test(task)) throw Error();
         if (task!=="all" && !weeks.some(w=>w.includes(task))) throw Error();
         const html = await load("framework/mainV_index_loadkb.htmlx?rq="+task+"&sjmsValue="+mode[1]+"&xnxqid="+term[1]+"&xswk=false");

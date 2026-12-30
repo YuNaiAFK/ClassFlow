@@ -36,14 +36,15 @@ public final class Rain {
             panel.addView(button,i+1,new LinearLayout.LayoutParams(-1,-2));return;
         }
     }
+    static void refresh(){new Thread(Rain::schedule,"rain-reschedule").start();}
     public static void schedule(){
         SharedPreferences prefs=Schools.prefs(app);
         if(!prefs.getBoolean("weather_enabled",true))return;
         WeatherPlace requested=place();
-        int school=Schools.school(app);
+        int school=Schools.school(app),epoch=prefs.getInt("alarmEpoch",0);
         try{
             Map<String,Integer> weather=new WeatherClient().fetchHourlyProb();
-            if(requested==place()&&school==Schools.school(app))
+            if(requested==place()&&school==Schools.school(app)&&epoch==prefs.getInt("alarmEpoch",0))
                 WeatherScheduler.scheduleAll(app,weather);
         }catch(Exception unavailable){android.util.Log.w("ClassFlow","降雨预报暂不可用");}
     }
@@ -69,7 +70,7 @@ public final class Rain {
     }
     public static boolean accept(Context c,Intent i){
         SharedPreferences p=Schools.prefs(c);
-        return p.getBoolean("weather_enabled",true)&&place().name().equals(i.getStringExtra("rainPlace"))
+        return i.getIntExtra("scheduleFormat",0)==2&&p.getBoolean("weather_enabled",true)&&place().name().equals(i.getStringExtra("rainPlace"))
             &&i.getIntExtra("rainSchool",-1)==Schools.school(c)
             &&i.getIntExtra("alarmEpoch",-1)==p.getInt("alarmEpoch",0)
             &&(Schools.web(c)||AccountPanel.signedIn(p));
