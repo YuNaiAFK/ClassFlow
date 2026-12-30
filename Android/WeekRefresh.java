@@ -137,7 +137,7 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
                     if(manual)UpdateCheck.failure(a,Feedback.Operation.WEEK,e);
                     else if(vpn||"需要网页验证，请手动刷新".equals(e.getMessage())){
                         Feedback.record(Feedback.Operation.WEEK,e);
-                        Toast.makeText(a,"网页刷新失败，请手动刷新并确认登录。已保留原课表",Toast.LENGTH_LONG).show();
+                        Toast.makeText(a,"网页刷新失败，已保留课表。请重新登录，或在问题反馈发送匿名日志",Toast.LENGTH_LONG).show();
                     }
                     else if(Feedback.record(Feedback.Operation.WEEK,e)!=null)
                         Toast.makeText(a,"刷新失败，可在设置 → 问题反馈发送匿名日志",Toast.LENGTH_LONG).show();

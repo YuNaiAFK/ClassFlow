@@ -95,7 +95,7 @@ final class Planner {
     }
     void clear(){
         remote.clear();scores.clear();p.keySet().removeIf(k->k.toString().matches("(date|slot)[0-9]+"));
-        for(String k:List.of("term","synced","owner","webOwner","school","scoreDate","password","weeks","remark"))p.remove(k);
+        for(String k:List.of("term","synced","owner","webOwner","siteHome","school","scoreDate","password","weeks","remark"))p.remove(k);
     }
     boolean on(String key){return Boolean.parseBoolean(p.getProperty(key,"true"));}
     int days(){return count("days")==0?127:count("days");}

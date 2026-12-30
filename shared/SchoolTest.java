@@ -33,6 +33,14 @@ public class SchoolTest {
         assert CampusClient.WEBVPN.equals("https://jwgl.webvpn.nepu.edu.cn/");
         try{new CampusClient(CampusClient.NEPU,b->"");throw new AssertionError("WebVPN must not accept app credentials");}
         catch(IllegalArgumentException expected){}
+        String site=CampusClient.address("JW.example.edu:10443/home");
+        assert site.equals("https://jw.example.edu:10443/home");
+        assert CampusClient.isWeb(5)&&CampusClient.sameSite(site,site+"?next=1");
+        assert !CampusClient.sameSite(site,"https://jw.example.edu:10444/");
+        assert !CampusClient.sameSite(site,"https://jw.example.edu.attacker.test:10443/");
+        for(String bad:new String[]{"","http://jw.test","https://user@jw.test","jw.test/?token=abc","jw.test/#auth","jw.test:99999"}){
+            try{CampusClient.address(bad);throw new AssertionError();}catch(IllegalArgumentException ok){}
+        }
         assert CampusClient.isWeb(4)&&CampusClient.isWeb(3)&&!CampusClient.isWeb(2);
         assert CampusClient.portal(3).equals(CampusClient.WEBVPN);
         assert CampusClient.portal(4).equals("https://hfzy.vpn.htc.edu.cn:10443/https/webvpn3fcd2ad6ffa12167dd64a6226077d35a/rod_hz_home/index");

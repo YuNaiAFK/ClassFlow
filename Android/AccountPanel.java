@@ -81,7 +81,7 @@ public final class AccountPanel {
         WeekRefresh.fullSyncStarted();
         if(Schools.school(host)!=0)Schools.clearWebSession();
         SharedPreferences.Editor edit=prefs.edit();
-        edit.remove("portalImported").remove("portalProfile").remove("webOwner").remove("school");
+        edit.remove("siteHome").remove("portalImported").remove("portalProfile").remove("webOwner").remove("school");
         for(String key:new String[]{"account","password","authenticated","lastSync","semesterStart","sjms","xnxq",
                 "weeks","courses","kb_rows","kb_remark","grades.v1"})edit.remove(key);
         edit.putInt("alarmEpoch",prefs.getInt("alarmEpoch",0)+1).apply();

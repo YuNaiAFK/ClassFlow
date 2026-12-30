@@ -119,6 +119,14 @@ class DesktopTest {
                 schools.setSelectedIndex(CampusClient.HFZY);
                 assert schools.getSelectedItem().toString().contains("合肥职业技术学院");
                 assert !campus.isVisible()&&!pass.getParent().isVisible()&&!a.remember.isVisible();
+                schools.setSelectedIndex(CampusClient.CUSTOM);
+                JDialog loginPreview=new JDialog(a);
+                loginPreview.setContentPane(login);loginPreview.pack();
+                BufferedImage image=new BufferedImage(login.getWidth(),login.getHeight(),BufferedImage.TYPE_INT_RGB);
+                Graphics2D loginGraphics=image.createGraphics();
+                login.printAll(loginGraphics);loginGraphics.dispose();
+                ImageIO.write(image,"png",dir.resolve("login.png").toFile());loginPreview.dispose();
+                assert !campus.isVisible()&&!pass.getParent().isVisible()&&!a.remember.isVisible();
                 schools.setSelectedIndex(0);assert pass.getParent().isVisible();
                 find(a,"›").doClick();assert a.week==5;
                 find(a,"成绩查询").doClick();assert a.tab==1;shot(a,dir.resolve("scores.png"));

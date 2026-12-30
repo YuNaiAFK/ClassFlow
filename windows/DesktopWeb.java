@@ -27,15 +27,21 @@ final class DesktopWeb {
         try{if(p.waitFor()!=0)throw new IOException("无法清除网页登录状态");}
         catch(InterruptedException e){Thread.currentThread().interrupt();throw new IOException("退出中止");}
     }
-    static WebResult portal(int school,String date,boolean auto)throws IOException{
-        if(date.isEmpty())return receive(start(school+":all"),"both");
-        if(!date.matches("\\d{4}-\\d{2}-\\d{2}"))throw new IOException("周次日期无效");
-        return receive(start(school+":"+(auto?"auto":"week")+":"+date),"weekly");
+    static WebResult portal(int school,String date,boolean auto,String home)throws IOException{
+        if(!date.isEmpty()&&!date.matches("\\d{4}-\\d{2}-\\d{2}"))throw new IOException("周次日期无效");
+        Process child=start(school+(date.isEmpty()?":all":(auto?":auto:":":week:")+date));
+        if(school==CampusClient.CUSTOM){
+            try(Writer out=child.outputWriter(StandardCharsets.UTF_8)){
+                out.write(java.net.URI.create(home).toASCIIString()+"\n");
+            }catch(IOException ex){child.destroy();throw ex;}
+        }
+        return receive(child,date.isEmpty()?"both":"weekly");
     }
     private static WebResult receive(Process p,String task)throws IOException{
         try(BufferedReader in=p.inputReader(StandardCharsets.UTF_8)){
             String data=in.readLine();
-            if(p.waitFor()!=0)throw new IOException("内置登录无法启动，请检查 Microsoft Edge WebView2 运行时");
+            if(p.waitFor()==3)throw new IOException("网页加载失败");
+            if(p.exitValue()!=0)throw new IOException("内置登录无法启动，请检查 Microsoft Edge WebView2 运行时");
             return new WebResult(data,task);
         }catch(InterruptedException e){
             Thread.currentThread().interrupt();throw new IOException("网页登录已中止");

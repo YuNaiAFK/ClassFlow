@@ -8,17 +8,18 @@ const list=table([["课程名称","星期","上课节次","上课周次","任课
 const grid=table([["节次","星期一","星期二","星期三"],["3~4节","","","线性代数\n1-16周(单)\n教师：示例教师\n教室：A201"]]);
 const scores=table([["课程名","成绩","总评成绩","课程学分","课程绩点","学年学期"],["线性代数","80","88","3","3.5","2026-2027-1"]]);
 async function check(school,task,tables,calendar="第一周：2026-09-07"){
-    const location=new URL(["https://www.hltz.net/","https://jwgl.hstc.edu.cn/","https://jwc.gzdhxy.com/","https://jwgl.webvpn.nepu.edu.cn/","https://hfzy.vpn.htc.edu.cn:10443/"][school]);
+    const location=new URL(["https://www.hltz.net/","https://jwgl.hstc.edu.cn/","https://jwc.gzdhxy.com/","https://jwgl.webvpn.nepu.edu.cn/","https://hfzy.vpn.htc.edu.cn:10443/","https://portal.example.edu:10443/"][school]);
     const document={URL:location.href,title:"乘方教学服务系统",body:{innerText:"2026-2027学年第一学期 "+calendar},
         querySelector:()=>null,querySelectorAll:q=>q==="table"?tables:[]};
     const window={};
     const run=vm.runInNewContext(source,{location,document,URL,window});
-    assert.equal(run(task,school,school<3),true);
+    if(school===5)assert.equal(run(task,school,false,"https://other.example.edu"),false);
+    assert.equal(run(task,school,school<3,location.origin),true);
     await new Promise(done=>setImmediate(done));
     return window.__classflowResult.value;
 }
 (async()=>{
-    for(const id of [0,1,2,3,4]){
+    for(const id of [0,1,2,3,4,5]){
         for(const t of [list,grid]){
             const out=await check(id,"all",[t,scores]);
             assert.match(out,id<3?/^ok:classflow/:/^cf:classflow/);

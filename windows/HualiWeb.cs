@@ -21,17 +21,23 @@ sealed class HualiWeb : Form {
     bool Tables {get{return route!="";}}
     bool Partial {get{return coursePart!=""||scorePart!="";}}
     void FinishTables(){
+        pageError=false;
         Console.Out.WriteLine("ok:"+(coursePart==""?"|":coursePart)+"|"+scorePart+marker);
         Console.Out.Flush();Close();
     }
     bool Portal {get{return Tables||school!=0;}}
-    const string Guide="① 登录 WebVPN   →   ② 登录教务系统   →   自动同步课表和成绩。若未跳转，请点开教务入口。";
+    Uri site;
+    bool pageError;
+    string Guide {get{return site!=null?"请在校方网站自行登录，打开学期课表和成绩查询页。":VpnGuide;}}
+    const string VpnGuide="① 登录 WebVPN   →   ② 登录教务系统   →   自动同步课表和成绩。若未跳转，请点开教务入口。";
     readonly Timer scan=new Timer{Interval=1500};
     const string Home="https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx";
     bool Hanshan {get{return task=="hstc";}}
-    string StartUrl {get{return route=="hstc"?"https://jwgl.hstc.edu.cn/":route=="lan"?"https://10.10.0.122/jsxsd":route=="dh"?"https://jwc.gzdhxy.com/":school==3?"https://jwgl.webvpn.nepu.edu.cn/":school==4?"https://hfzy.vpn.htc.edu.cn:10443/https/webvpn3fcd2ad6ffa12167dd64a6226077d35a/rod_hz_home/index":Hanshan?"https://hscas.hstc.edu.cn/cas/login":Home;}}
+    string StartUrl {get{return site!=null?site.AbsoluteUri:route=="hstc"?"https://jwgl.hstc.edu.cn/":route=="lan"?"https://10.10.0.122/jsxsd":route=="dh"?"https://jwc.gzdhxy.com/":school==3?"https://jwgl.webvpn.nepu.edu.cn/":school==4?"https://hfzy.vpn.htc.edu.cn:10443/https/webvpn3fcd2ad6ffa12167dd64a6226077d35a/rod_hz_home/index":Hanshan?"https://hscas.hstc.edu.cn/cas/login":Home;}}
     bool Trusted(string url){
         Uri u;
+        if(site!=null)return Uri.TryCreate(url,UriKind.Absolute,out u)&&u.UserInfo==""&&
+            u.GetLeftPart(UriPartial.Authority)==site.GetLeftPart(UriPartial.Authority);
         if(Tables)return Uri.TryCreate(url,UriKind.Absolute,out u)&&u.Scheme=="https"&&u.UserInfo==""&&u.IsDefaultPort&&
             (school==1?u.Host.EndsWith(".hstc.edu.cn",StringComparison.OrdinalIgnoreCase):school==2?
             (u.Host=="10.10.0.122"||u.Host=="jwc.gzdhxy.com"):u.Host=="www.hltz.net");
@@ -44,13 +50,18 @@ sealed class HualiWeb : Form {
         if(task.Contains(":")){
             string[] args=task.Split(':');task=args[1];
             request=args.Length==3?args[2]:task;
-            if(args[0]=="3"||args[0]=="4")school=int.Parse(args[0]);
+            if(args[0]=="3"||args[0]=="4"||args[0]=="5")school=int.Parse(args[0]);
             else{route=args[0];school=route=="hstc"?1:route=="hltz"?0:2;}
             scan.Tick+=(s,e)=>{if(resume.Enabled)Continue(null,e);};
             FormClosed+=(s,e)=>scan.Dispose();
         }
         this.task=task;
-        Text=Tables?"课表通 · 乘方教务":Portal?(school==3?"东北石油大学":"合肥职业技术学院")+" · WebVPN":Hanshan?"智慧韩园 · 韩山师范学院统一身份认证":"课表通  ·  华立教务  |  www.hltz.net";
+        if(school==5&&task!="logout"){
+            if(!Uri.TryCreate(Console.ReadLine(),UriKind.Absolute,out site)||site.Scheme!="https"||
+                site.UserInfo!=""||site.Query!=""||site.Fragment!="")throw new ArgumentException();
+            FormClosed+=(s,e)=>{if(pageError&&Environment.ExitCode==0)Environment.ExitCode=3;};
+        }
+        Text=site!=null?"课表通 · "+site.Authority:Tables?"课表通 · 乘方教务":Portal?(school==3?"东北石油大学":"合肥职业技术学院")+" · WebVPN":Hanshan?"智慧韩园 · 韩山师范学院统一身份认证":"课表通  ·  华立教务  |  www.hltz.net";
         Font=new Font("Microsoft YaHei UI",10);
         StartPosition=FormStartPosition.CenterScreen; Width=1080;Height=760;
         MinimumSize=new Size(760,480);
@@ -86,11 +97,12 @@ sealed class HualiWeb : Form {
             core.Settings.IsPasswordAutosaveEnabled=false;core.Settings.IsGeneralAutofillEnabled=false;
             core.Settings.IsWebMessageEnabled=false;core.Settings.AreHostObjectsAllowed=false;
             core.NavigationStarting+=(s,e)=>{
-                if(!Trusted(e.Uri)){e.Cancel=true;hint.Text="已阻止跳转至校外站点。";return;}
+                if(!Trusted(e.Uri)){pageError=true;e.Cancel=true;hint.Text="已阻止跳转至校外站点。";return;}
                 scan.Stop();generation++;resume.Enabled=false;
             };
             core.NavigationCompleted+=(s,e)=>{
                 resume.Enabled=e.IsSuccess && Trusted(core.Source);
+                pageError=!resume.Enabled||e.HttpStatusCode>=400;
                 if(Portal&&resume.Enabled){hint.Text=task=="week"?"确认登录后仅刷新选中周，不更新成绩。":Partial?"请打开另一项或保存已读取项":Tables?"请登录并打开学期课表或成绩查询":Guide;scan.Start();return;}
                 hint.Text=resume.Enabled?Hanshan?"请用微信或智慧韩园 App 扫码。认证后可尝试打开教务系统，不会自动同步。":"请确认已用同一账号完成校方登录和验证码，再点击继续。":"页面加载失败，请检查网络后重新加载。";
             };
@@ -112,7 +124,7 @@ sealed class HualiWeb : Form {
             using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("HualiWeb.js")))js=reader.ReadToEnd();
             if(!Trusted(web.CoreWebView2.Source))return;
             if(Portal&&sender!=null)await web.ExecuteScriptAsync("delete window.__classflowTried");
-            if(await web.ExecuteScriptAsync(js+"('"+(request??task)+"',"+school+","+(Tables?"true":"false")+")")!="true")return;
+            if(await web.ExecuteScriptAsync(js+"('"+(request??task)+"',"+school+","+(Tables?"true":"false")+","+(site==null?"null":"'"+site.GetLeftPart(UriPartial.Authority)+"'")+")")!="true")return;
             for(int i=0;i<(Portal?240:120);i++){
                 await Task.Delay(300);
                 if(IsDisposed||serial!=generation)return;
@@ -139,6 +151,7 @@ sealed class HualiWeb : Form {
                     resume.Text="保存已读取项";return;
                 }
                 if(result.StartsWith("\"ok:") && result.EndsWith("\"") && serial==generation){
+                    pageError=false;
                     Console.Out.WriteLine(result.Substring(1,result.Length-2));
                     Console.Out.Flush();Close();return;
                 }
@@ -153,6 +166,6 @@ sealed class HualiWeb : Form {
     }
     [STAThread] static void Main(string[] args){
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-        Application.Run(new HualiWeb(args.Length==1 && System.Text.RegularExpressions.Regex.IsMatch(args[0],"^(([34]|hstc|hltz|dh|lan):)?(grades|all)$|^[34]:((auto|week):[0-9]{4}-[0-9]{2}-[0-9]{2}|logout)$|^hstc$")?args[0]:"all"));
+        Application.Run(new HualiWeb(args.Length==1 && System.Text.RegularExpressions.Regex.IsMatch(args[0],"^(([345]|hstc|hltz|dh|lan):)?(grades|all)$|^[345]:((auto|week):[0-9]{4}-[0-9]{2}-[0-9]{2}|logout)$|^hstc$")?args[0]:"all"));
     }
 }

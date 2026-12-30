@@ -16,7 +16,8 @@ final class HualiWeb {
     private static HualiWeb active;
     private final String task;
     private int school;
-    private String tableHome;
+    private String tableHome,site;
+    private boolean failed;
     private String coursePart="",scorePart="",marker="";
     private boolean background;
     private boolean silent(){return background;}
@@ -50,13 +51,14 @@ final class HualiWeb {
         if(!task.matches("all|grades|[0-9]{4}-[0-9]{2}-[0-9]{2}"))throw new IOException("周次日期无效");
         HualiWeb flow=new HualiWeb(task);flow.school=school;flow.tableHome=home;flow.background=background;
         UI.post(()->{
-            try{flow.show();}catch(Exception ex){flow.close();}
+            try{flow.show();}catch(Exception ex){flow.failed=true;flow.close();}
         });
         try{
             if(!flow.closed.await(flow.silent()?25:600,TimeUnit.SECONDS))throw new IOException("网页验证超时，请重试");
         }catch(InterruptedException e){
             Thread.currentThread().interrupt();throw new IOException("网页登录已中止");
         }finally{UI.post(flow::close);}
+        if(flow.failed&&flow.data==null)throw new IOException("网页加载失败");
         if(background&&flow.data==null)throw new IOException("请重新确认网页账号");
         return new WebResult(flow.data,CampusClient.isWeb(school)?(task.equals("all")?"both":"weekly"):task);
     }
@@ -64,7 +66,7 @@ final class HualiWeb {
         if(active!=null && active.dialog!=null && active.dialog.getOwnerActivity()==a)active.close();
     }
     private boolean hanshan(){return task.equals("hstc");}
-    private String home(){return tableHome!=null?tableHome:portal()?CampusClient.portal(school):hanshan()?"https://hscas.hstc.edu.cn/cas/login":HOME;}
+    private String home(){return site!=null?site:tableHome!=null?tableHome:portal()?CampusClient.portal(school):hanshan()?"https://hscas.hstc.edu.cn/cas/login":HOME;}
     static void hanshan(MainActivity a){
         HualiWeb login=new HualiWeb("hstc");
         try{login.show();}catch(Exception e){
@@ -73,6 +75,7 @@ final class HualiWeb {
     }
     private boolean trusted(String url){
         if(url==null)return false;
+        if(site!=null)return CampusClient.sameSite(site,url);
         Uri u=Uri.parse(url);
         String host=u.getHost();
         if(portal()){
@@ -95,6 +98,7 @@ final class HualiWeb {
         if(!hanshan())try(Scanner sc=new Scanner(a.getAssets().open("HualiWeb.js"),"UTF-8")){
             script=sc.useDelimiter("\\A").next();
         }
+        if(school==CampusClient.CUSTOM)site=CampusClient.address(Schools.prefs(a).getString("siteHome",""));
         active=this;
         Shell ui=new Shell(a,Shell.isDark(a));
         dialog=new Dialog(a);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setOwnerActivity(a);
@@ -104,7 +108,7 @@ final class HualiWeb {
         root.setBackgroundColor(ui.bg);
         int pad=ui.dp(12);
         TextView title=new TextView(a);Shell.type(title,16,ui.ink);
-        title.setText(portal()?Schools.NAMES[school]:hanshan()?"智慧韩园 · 韩山师范学院":"华立教务  ·  www.hltz.net");title.setPadding(pad,pad,pad,0);root.addView(title);
+        title.setText(site!=null?CampusClient.origin(site):portal()?Schools.NAMES[school]:hanshan()?"智慧韩园 · 韩山师范学院":"华立教务  ·  www.hltz.net");title.setPadding(pad,pad,pad,0);root.addView(title);
         info=new TextView(a);Shell.type(info,14,ui.ink);info.setPadding(pad,pad,pad,pad);root.addView(info);
         web=new WebView(a);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         Button cancel=new Button(a),reload=new Button(a);resume=new Button(a);
@@ -125,16 +129,22 @@ final class HualiWeb {
         s.setBuiltInZoomControls(true);s.setDisplayZoomControls(false);
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
-                return r.isForMainFrame()&&!trusted(r.getUrl().toString());
+                if(!r.isForMainFrame()||trusted(r.getUrl().toString()))return false;
+                failed=true;info.setText("已阻止跨站跳转，请确认教务网址。");return true;
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
                 generation++;resume.setEnabled(false);
                 if(!trusted(url)){v.stopLoading();info.setText("已阻止跳转至校外站点");return;}
-                info.setText(partial()?"请打开另一项，或保存已读取的数据":tableHome!=null?"请登录乘方并打开学期课表或成绩查询":CampusClient.isWeb(school)&&!task.equals("all")?"确认登录后仅刷新选中周，不更新成绩。":portal()?CampusClient.WEBVPN_HINT:hanshan()?"可用微信或智慧韩园 App 扫码，也可选账号或短信登录。验证后可尝试打开教务系统。":"请用同一账号完成校方登录和验证码，再点下方继续按钮。");
+                info.setText(partial()?"请打开另一项，或保存已读取的数据":tableHome!=null?"请登录乘方并打开学期课表或成绩查询":CampusClient.isWeb(school)&&!task.equals("all")?"确认登录后仅刷新选中周，不更新成绩。":site!=null?"请在校方网站登录后打开课表和成绩页":portal()?CampusClient.WEBVPN_HINT:hanshan()?"可用微信或智慧韩园 App 扫码，也可选账号或短信登录。验证后可尝试打开教务系统。":"请用同一账号完成校方登录和验证码，再点下方继续按钮。");
             }
             @Override public void onPageFinished(WebView v,String url){resume.setEnabled(trusted(url));if(portal()&&trusted(url))scan(generation);}
+            @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse response){
+                if(site!=null&&r.isForMainFrame()&&response.getStatusCode()>=400){
+                    failed=true;info.setText("教务网页访问失败，请确认网址或重载。");
+                }
+            }
             @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){
-                if(r.isForMainFrame())info.setText("加载失败，请检查网络后重载。");
+                if(r.isForMainFrame()){failed=true;info.setText("加载失败，请检查网络后重载。");}
             }
         });
         dialog.setContentView(root);
@@ -150,7 +160,7 @@ final class HualiWeb {
         if(done || !trusted(web.getUrl()))return;
         resume.setEnabled(false);if(!portal())info.setText("正在读取教务数据…");
         int ticket=++generation;
-        web.evaluateJavascript(script+"('"+task+"',"+school+","+(tableHome!=null)+")",r->{
+        web.evaluateJavascript(script+"('"+task+"',"+school+","+(tableHome!=null)+","+(site==null?"null":org.json.JSONObject.quote(CampusClient.origin(site)))+")",r->{
             if(done||ticket!=generation)return;
             if(portal()&&!"true".equals(r)){resume.setEnabled(true);scan(ticket);return;}
             poll(ticket,0);
@@ -195,7 +205,10 @@ final class HualiWeb {
             if(dialog!=null && dialog.isShowing())dialog.dismiss();
             if(web!=null){
                 if(web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);
-                web.destroy();if(!CampusClient.isWeb(school))Schools.clearWebSession();
+                boolean abandoned=site!=null&&data==null&&!AccountPanel.signedIn(Schools.prefs(web.getContext()));
+                web.destroy();
+                if(!CampusClient.isWeb(school)||abandoned)Schools.clearWebSession();
+                else CookieManager.getInstance().flush();
             }
         }finally{if(active==this)active=null;closed.countDown();}
     }

@@ -61,7 +61,29 @@ public class CampusClient {
     private final java.util.function.Function<byte[],String> encode;
     public static final int NEPU=3, HFZY=4;
     public static final String WEBVPN="https://jwgl.webvpn.nepu.edu.cn/";
-    public static boolean isWeb(int school){return school==NEPU||school==HFZY;}
+    static final int CUSTOM=5;
+    static final String GUIDE="请输入学校官方教务系统的 HTTPS 网址，在校方网页自行登录。登录后打开学期课表和成绩查询页。";
+    static String address(String input){
+        String value=input.trim();
+        if(!value.contains("://"))value="https://"+value;
+        URI uri=URI.create(value);
+        String host=uri.getHost();
+        int port=uri.getPort();
+        if(!"https".equalsIgnoreCase(uri.getScheme())||host==null||!host.contains(".")||host.endsWith(".")
+                ||uri.getRawUserInfo()!=null||port==0||port>65535||uri.getRawQuery()!=null||uri.getRawFragment()!=null
+                ||uri.getRawPath().contains(";")||value.length()>2048)throw new IllegalArgumentException();
+        return "https://"+host.toLowerCase(Locale.ROOT)+(port==-1||port==443?"":":"+port)
+                +(uri.getRawPath().isEmpty()?"/":uri.getRawPath());
+    }
+    static String origin(String home){return "https://"+URI.create(home).getRawAuthority();}
+    static boolean sameSite(String home,String url){
+        try{
+            URI target=URI.create(url);
+            return target.getRawUserInfo()==null&&"https".equals(target.getScheme())
+                &&origin(home).equalsIgnoreCase("https://"+target.getRawAuthority());
+        }catch(IllegalArgumentException e){return false;}
+    }
+    public static boolean isWeb(int school){return school==NEPU||school==HFZY||school==CUSTOM;}
     public static String portal(int school){
         switch(school){
             case NEPU:return WEBVPN;

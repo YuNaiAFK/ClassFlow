@@ -8,11 +8,11 @@ import java.util.*;
 
 public final class Schools {
     static final String HSTC="hstc", ORIGINAL="hltz", LAN="campus122";
-    static final String[] IDS={ORIGINAL,HSTC,LAN,"nepu","hfzy"};
-    static final String[] NAMES={"华立教务 · www.hltz.net","韩山师范学院 · jwgl.hstc.edu.cn","广州东华职业学院 · 10.10.0.122","东北石油大学 · WebVPN","合肥职业技术学院 · WebVPN"};
+    static final String[] IDS={ORIGINAL,HSTC,LAN,"nepu","hfzy","custom"};
+    static final String[] NAMES={"华立教务 · www.hltz.net","韩山师范学院 · jwgl.hstc.edu.cn","广州东华职业学院 · 10.10.0.122","东北石油大学 · WebVPN","合肥职业技术学院 · WebVPN","自定义教务网址"};
     static SharedPreferences prefs(Context c){return PrivateStore.get(c);}
     static int selected(SharedPreferences p){
-        String id=p.getString("school",ORIGINAL);
+        String id=p.getString("school",p.contains("lastSync")||!p.getString("account","").isEmpty()||p.contains("grades.v1")?ORIGINAL:"custom");
         return Math.max(0,Arrays.asList(IDS).indexOf(id));
     }
     public static int school(Context c){return selected(prefs(c));}
@@ -40,6 +40,32 @@ public final class Schools {
         int school=school(host);
         if(!CampusClient.isWeb(school)||!PrivateStore.ready(host))return;
         if(WeekRefresh.instance.busy){Toast.makeText(host,"正在刷新课表，请稍后再试",Toast.LENGTH_SHORT).show();return;}
+        SharedPreferences saved=prefs(host);
+        if(school==CampusClient.CUSTOM&&!AccountPanel.signedIn(saved)){
+            EditText address=new EditText(host);
+            address.setSingleLine();address.setHint("https://jw.example.edu.cn/");
+            address.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+            address.setText(saved.getString("siteHome",""));
+            AlertDialog dialog=new AlertDialog.Builder(host).setTitle("教务系统网址")
+                .setMessage("请使用登录前的网址，不含参数。仅在学校官网输入密码。将保留本机登录状态，退出登录可清除。")
+                .setView(address).setNegativeButton("取消",null).setPositiveButton("打开登录页",null).show();
+            dialog.getButton(-1).setOnClickListener(v->{
+                String home;
+                try{home=CampusClient.address(address.getText().toString());}
+                catch(IllegalArgumentException e){address.setError("请输入有效的 HTTPS 网址，不含参数或片段");return;}
+                boolean changed=!home.equals(saved.getString("siteHome",""));
+                if(!saved.edit().putString("siteHome",home).commit()){
+                    UpdateCheck.failure(host,Feedback.Operation.LOGIN,new java.io.IOException("本地保存失败"));return;
+                }
+                dialog.dismiss();
+                if(changed)clearWebSession();
+                begin(host,filter,school);
+            });
+            return;
+        }
+        begin(host,filter,school);
+    }
+    private static void begin(MainActivity host,ScoreFilter filter,int school){
         WeekRefresh.fullSyncStarted();
         int ticket=WeekRefresh.instance.generation;
         new Thread(()->{
@@ -70,7 +96,7 @@ public final class Schools {
                         String message=result.summary();
                         if(result.incomplete()){
                             Feedback.record(Feedback.Operation.WEB,new java.io.IOException("未读取到完整课表和成绩"));
-                            message+="，可在问题反馈查看日志";
+                            message+="，可在问题反馈发送匿名日志给开发者";
                         }
                         if(schedule)try{ReminderScheduler.scheduleAll(host);Rain.refresh();}catch(RuntimeException e){message+="，请重新设置提醒";}
                         Toast.makeText(host,message,Toast.LENGTH_LONG).show();
@@ -121,7 +147,7 @@ public final class Schools {
                 AccountPanel.begin(null);
                 WeekRefresh.fullSyncStarted();
                 SharedPreferences.Editor edit=p.edit().putString("school",IDS[index]);
-                Feedback.clear();edit.remove("webOwner");
+                Feedback.clear();edit.remove("siteHome").remove("webOwner");
                 if(portal)clearWebSession();
                 edit.remove("portalProfile").remove("portalImported");
                 for(String key:new String[]{"lastSync","semesterStart","sjms","xnxq","weeks","courses","kb_rows","kb_remark"})edit.remove(key);
@@ -142,7 +168,7 @@ public final class Schools {
             panel.addView(b,3,new LinearLayout.LayoutParams(-1,-2));
         }
         if(web(host)){
-            hint.setText(CampusClient.WEBVPN_HINT+" 将保留网页会话以便刷新。换账号请先退出登录。");
+            hint.setText(current==CampusClient.CUSTOM?CampusClient.GUIDE:CampusClient.WEBVPN_HINT+" 将保留网页会话以便刷新。换账号请先退出登录。");
             panel.getChildAt(panel.indexOfChild(host.btnSync)+1).setVisibility(View.GONE);
             host.btnSync.setVisibility(View.GONE);
             panel.addView(webButton(ui),3,new LinearLayout.LayoutParams(-1,-2));

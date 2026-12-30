@@ -89,21 +89,21 @@ final class UpdateCheck {
         String link=log==null?Feedback.link(v):log.link(v);
         new AlertDialog.Builder(a).setTitle(log==null?"问题反馈":"操作失败 · 匿名日志").setMessage(log==null?Feedback.NOTICE:log.preview(v)+Feedback.HELP)
             .setNegativeButton("取消",null)
-            .setNeutralButton(log==null?"复制链接":"复制日志",(d,i)->{
-                if(log==null){copyFeedback(a,link);return;}
+            .setNeutralButton(log==null?"复制邮箱":"复制日志",(d,i)->{
+                if(log==null){copyFeedback(a);return;}
                 ClipboardManager cb=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);
                 cb.setPrimaryClip(ClipData.newPlainText("匿名日志",log.preview(v)));
                 Toast.makeText(a,"已复制匿名日志",Toast.LENGTH_SHORT).show();
             })
-            .setPositiveButton("前往 GitHub",(d,i)->{
-                try{a.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(link)));}
-                catch(ActivityNotFoundException | SecurityException ex){copyFeedback(a,link);}
+            .setPositiveButton("写邮件",(d,i)->{
+                try{a.startActivity(new Intent(Intent.ACTION_SENDTO,android.net.Uri.parse(link)));}
+                catch(ActivityNotFoundException | SecurityException ex){copyFeedback(a);}
             }).show();
     }
-    private static void copyFeedback(Activity a,String link){
+    private static void copyFeedback(Activity a){
         ClipboardManager clipboard=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);
-        clipboard.setPrimaryClip(ClipData.newPlainText("课表通反馈",link));
-        Toast.makeText(a,"已复制反馈链接，请在浏览器中打开",Toast.LENGTH_LONG).show();
+        clipboard.setPrimaryClip(ClipData.newPlainText("课表通反馈",Feedback.EMAIL));
+        Toast.makeText(a,"已复制收件邮箱，请使用邮件应用发送反馈",Toast.LENGTH_LONG).show();
     }
     private static void start(Activity a,boolean explicit){
         if(explicit && !manual)Toast.makeText(a,"正在检查更新…",Toast.LENGTH_SHORT).show();

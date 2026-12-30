@@ -1,7 +1,7 @@
 // WebVPN: observe same-origin academic pages after user authentication.
  // Huali: only run after the user clicks Continue.
 // Use the browser's own session, never pass cookies or form values to native code.
-(function(task, school, tableLogin) {
+(function(task, school, tableLogin, site) {
     // Chengfang: use rendered academic tables, not guessed API paths.
     // Only transport mapped academic fields, never the source document.
     function readTables(docs){
@@ -126,10 +126,11 @@
         return {schedule,grades,missingDate:lessons.length&&!start};
     }
 
-    const vpn = school===3 || school===4;
+    const custom=school===5;
+    const vpn = custom || school===3 || school===4;
     const direct=tableLogin||school===1||school===2;
     const suffix = school===3 ? ".nepu.edu.cn" : ".htc.edu.cn";
-    if (direct ? location.protocol!=="https:" || !(school===0?location.hostname==="www.hltz.net":school===1?location.hostname.endsWith(".hstc.edu.cn"):
+    if (custom ? location.protocol!=="https:" || location.origin!==site : direct ? location.protocol!=="https:" || !(school===0?location.hostname==="www.hltz.net":school===1?location.hostname.endsWith(".hstc.edu.cn"):
             ["jwc.gzdhxy.com","10.10.0.122"].includes(location.hostname)) : vpn ? location.protocol!=="https:" || !location.hostname.endsWith(suffix) :
               location.origin !== "https://www.hltz.net") return false;
     const weekly=vpn&&/^\d{4}-\d{2}-\d{2}$/.test(task);
