@@ -1321,9 +1321,9 @@
     invoke-virtual {v0, v5, v7, v8, v6}, Landroid/widget/LinearLayout;->setPadding(IIII)V
 
     .line 189
-    const-string v5, "\u8bfe\u7a0b"
+    const-string v5, "课程名称"
 
-    const/high16 v6, 0x3f800000    # 1.0f
+    const/high16 v6, 0x40000000    # 2.0f
 
     invoke-direct {p0, v5, v6}, Lcom/hltz/classreminder/ScoreActivity;->headText(Ljava/lang/String;F)Landroid/view/View;
 
@@ -1486,7 +1486,7 @@
     invoke-virtual {v9, v10}, Landroid/widget/TextView;->setTextColor(I)V
 
     .line 209
-    const/4 v10, 0x2
+    const/4 v10,  0x4
 
     invoke-virtual {v9, v10}, Landroid/widget/TextView;->setMaxLines(I)V
 
@@ -2039,5 +2039,6 @@
     .line 43
     return-void
 .end method
+
 
 

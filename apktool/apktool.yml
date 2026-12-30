@@ -7,12 +7,11 @@ sdkInfo:
   minSdkVersion: 24
   targetSdkVersion: 34
 versionInfo:
-  versionCode: 36
-  versionName: 4.1.4
+  versionCode: 37
+  versionName: 4.1.5
 resourcesInfo:
   packageId: 127
 doNotCompress:
 - arsc
 - dex
 - png
-

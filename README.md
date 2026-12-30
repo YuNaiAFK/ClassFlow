@@ -2,7 +2,7 @@
 
 在 Android 手機上查看每週課表、設定上課提醒，並查詢成績。此版本對應特定學校的教務系統（www.hltz.net），不支援其他學校的帳號。
 
-**[下載 Android 測試版](https://github.com/YuNaiAFK/ClassFlow/releases/tag/v4.1.4)** · Android 7.0 以上 · 介面以簡體中文為主
+**[下載 Android 測試版](https://github.com/YuNaiAFK/ClassFlow/releases/tag/v4.1.5)** · Android 7.0 以上 · 介面以簡體中文為主
 
 ## 第一次使用
 
@@ -36,6 +36,6 @@
 pwsh -File ./build.ps1
 ~~~
 
-腳本會執行週次合併測試，產生並驗證「课表通.apk」。首次執行會在本機建立測試簽章。自行建置的 APK 無法直接覆蓋使用不同簽章的版本。
+腳本會執行週次合併與成績解析測試，產生並驗證「课表通.apk」。首次執行會在本機建立測試簽章。自行建置的 APK 無法直接覆蓋使用不同簽章的版本。
 
 原有程式與資源位於 apktool/。Shell.java 負責介面，WeekRefresh.java 與 WeekData.java 負責更新與合併課表。Api.java 僅提供編譯時所需的型別宣告。

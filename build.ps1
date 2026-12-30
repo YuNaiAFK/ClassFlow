@@ -8,9 +8,10 @@ $t=Join-Path $env:TEMP ("ClassFlow-"+[guid]::NewGuid())
 New-Item -Type Directory -Force "$t/classes","$t/dex"|Out-Null
 $j="jadx/sources/com/hltz/classreminder"
 javac --release 8 -Xlint:-options -encoding UTF-8 -cp $lib -d "$t/api" Api.java "$j/Course.java" "$j/WeekInfo.java" "$j/ScheduleParser.java"
-javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$lib;$t/api" -d "$t/classes" Shell.java WeekData.java WeekRefresh.java Releases.java UpdateCheck.java ApkTransfer.java DownloadActivity.java UpdateProvider.java
-javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$t/api;$t/classes" -d "$t/tests" WeekTest.java
+javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$lib;$t/api" -d "$t/classes" Shell.java WeekData.java WeekRefresh.java Releases.java UpdateCheck.java ApkTransfer.java DownloadActivity.java UpdateProvider.java Score.java ScoreParser.java
+javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$t/api;$t/classes" -d "$t/tests" WeekTest.java ScoreTest.java
 java -ea -cp "$t/api;$t/classes;$t/tests" com.hltz.classreminder.WeekTest
+java -ea -cp "$t/api;$t/classes;$t/tests" com.hltz.classreminder.ScoreTest
 jar cf "$t/shell.jar" -C "$t/classes" .
 java -cp "$b/lib/d8.jar" com.android.tools.r8.D8 --lib $lib --classpath "$t/api" --min-api 24 --output "$t/dex" "$t/shell.jar"
 Copy-Item "$t/dex/classes.dex" "$t/classes2.dex" -Force
@@ -30,5 +31,3 @@ $secure=Get-Content "$dir\debug.dpapi"|ConvertTo-SecureString
 [Net.NetworkCredential]::new('', $secure).Password | java -jar "$b/lib/apksigner.jar" sign --ks $key --ks-pass stdin --out 课表通.apk "$t/align.apk"
 java -jar "$b/lib/apksigner.jar" verify --verbose 课表通.apk
 & "$b/zipalign.exe" -c 4 课表通.apk
-
-
