@@ -203,6 +203,7 @@ public final class Shell {
         Switch toggle=new Switch(a);
         toggle.setText("打开应用时自动刷新课表");
         styleSwitch(toggle);
+        if(Schools.portal(a))toggle.setVisibility(GONE);
         toggle.setChecked(WeekRefresh.autoEnabled(a));
         toggle.setOnCheckedChangeListener((button,checked)->
             appearance(a).edit().putBoolean(WeekRefresh.AUTO,checked).apply());
@@ -302,6 +303,12 @@ public final class Shell {
         type((TextView)body.getChildAt(6),13,ink);
         type((TextView)body.getChildAt(2),14,ink);
         type((TextView)body.getChildAt(3),14,primary);
+        if(Schools.portal(a)){
+            Button query=(Button)body.getChildAt(1);
+            query.setText("打开"+Schools.label(a)+" · 查询成绩");
+            query.setOnClickListener(v->PortalActivity.open(a,true));
+            ((TextView)body.getChildAt(2)).setText("在学校网页中查询成绩后，点“导入成绩”。");
+        }
         page.termFilter=new ScoreFilter(page,this,body);
         page.renderList();
         return content;
@@ -330,7 +337,7 @@ public final class Shell {
         settings.addView(weekend,3,new LayoutParams(-1,-2));
         settings.setBackground(shape(bg,0));settings.setPadding(dp(6),0,dp(6),dp(16));
         type((TextView)notes,13,dark?0xffc9c5d0:0xff565360);notes.setPadding(0,dp(12),0,0);type((TextView)tip,14,primary);
-        ((TextView)notes).setText("点按课程可查看详情。为保证提醒准时送达，请允许自启动并将电池策略设为「不限制」。");
+        ((TextView)notes).setText(Schools.portal(a)?"点按课程可查看详情。点击刷新可重新导入学期课表。":"点按课程可查看详情。为保证提醒准时送达，请允许自启动并将电池策略设为「不限制」。");
         ((MainActivity)a).accountPanel=new AccountPanel(this,settings);
         new Tabs(this,root,scroll,settings);
         return root;

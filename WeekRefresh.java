@@ -59,6 +59,7 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
         if(manual && screen!=null && !screen.isFinishing())Toast.makeText(screen,text,Toast.LENGTH_SHORT).show();
     }
     void refresh(MainActivity a,boolean manual){
+        if(Schools.portal(a)){if(manual)PortalActivity.open(a,false);return;}
         if(busy || !a.btnSync.isEnabled()){notice(manual,"正在同步课表");return;}
         Store db=new Store(a.getApplicationContext());
         List<WeekInfo> weeks=db.loadWeeks();

@@ -13,6 +13,11 @@ class Store {
     Store(Context c){}
     native String account(); native String password(); native String sjms(); native String xnxq();
     native List<WeekInfo> loadWeeks(); native List<Course> loadCourses();
+    native void saveWeeks(List<WeekInfo> weeks);
+    native void saveKbMeta(List<ScheduleParser.KbRow> rows,String remark);
+    native void setSemesterStart(String date);
+    native void setLastSync(String date);
+    native void setXnxq(String term);
     native void saveCourses(List<Course> courses);
 }
 class LoginClient {

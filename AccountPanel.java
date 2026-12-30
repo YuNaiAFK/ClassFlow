@@ -17,6 +17,7 @@ public final class AccountPanel {
         return c.getSharedPreferences("class_reminder",Context.MODE_PRIVATE);
     }
     static boolean signedIn(SharedPreferences p){
+        if(Schools.portal(p))return p.getBoolean("portalImported",false);
         return !p.getString("account","").isEmpty() && !p.getString("password","").isEmpty()
             && p.getBoolean("authenticated",!p.getString("lastSync","").isEmpty());
     }
@@ -32,7 +33,7 @@ public final class AccountPanel {
         session.setPadding(ui.dp(12),ui.dp(6),ui.dp(6),ui.dp(6));
         session.setBackground(ui.shape(ui.surface,18));
         TextView state=new TextView(host);
-        Shell.type(state,15,ui.ink);state.setText("教务系统已登录");
+        Shell.type(state,15,ui.ink);state.setText(Schools.portal(host)?"已导入教务数据":"教务系统已登录");
         session.addView(state,new LinearLayout.LayoutParams(0,-2,1));
         Button logout=new Button(host);
         logout.setText("退出登录");logout.setTextSize(14);
@@ -42,6 +43,7 @@ public final class AccountPanel {
         settings.addView(session,user-1,new LinearLayout.LayoutParams(-1,-2));
 
         display();
+        Schools.install(ui,settings);
     }
     private void display(){
         boolean active=signedIn(prefs);
@@ -50,14 +52,14 @@ public final class AccountPanel {
             if(host.etPassword.isAttachedToWindow())((android.view.inputmethod.InputMethodManager)host.getSystemService(Context.INPUT_METHOD_SERVICE))
                 .hideSoftInputFromWindow(host.etPassword.getWindowToken(),0);
         }
-        for(View v:fields)v.setVisibility(active?View.GONE:View.VISIBLE);
+        for(View v:fields)v.setVisibility(active || Schools.portal(host)?View.GONE:View.VISIBLE);
         session.setVisibility(active?View.VISIBLE:View.GONE);
     }
     public static void begin(Object job){request=new WeakReference<>(job);}
     public static boolean current(Object job){return request.get()==job;}
     public static void authenticated(MainActivity a,Object job,String user,String password){
         a.runOnUiThread(()->{
-            if(!current(job))return;
+            if(!current(job) || Schools.portal(a))return;
             SharedPreferences p=store(a);
             SharedPreferences.Editor edit=p.edit();
             if(!user.equals(p.getString("account","")))edit.remove("grades.v1");
@@ -75,7 +77,9 @@ public final class AccountPanel {
     private void logout(){
         request.clear();
         WeekRefresh.fullSyncStarted();
+        if(Schools.portal(host))PortalActivity.clearSession();
         SharedPreferences.Editor edit=prefs.edit();
+        edit.remove("portalImported").remove("portalProfile").remove("school");
         for(String key:new String[]{"account","password","authenticated","lastSync","semesterStart","sjms","xnxq",
                 "weeks","courses","kb_rows","kb_remark","grades.v1"})edit.remove(key);
         edit.putInt("alarmEpoch",prefs.getInt("alarmEpoch",0)+1).apply();
@@ -88,6 +92,6 @@ public final class AccountPanel {
     }
     public static boolean accept(Context c,Intent i){
         SharedPreferences p=store(c);
-        return signedIn(p) && i.getIntExtra("alarmEpoch",0)==p.getInt("alarmEpoch",0);
+        return !Schools.portal(c) && signedIn(p) && i.getIntExtra("alarmEpoch",0)==p.getInt("alarmEpoch",0);
     }
 }

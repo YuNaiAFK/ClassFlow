@@ -73,7 +73,11 @@ public final class Tabs extends FrameLayout {
         addView(pages[2],-1,-1);
         // The existing login flow shows settings on first use and hides it after full sync.
         root.getViewTreeObserver().addOnGlobalLayoutListener(()->{
-            if(current<0)select(settings.getVisibility()==VISIBLE?2:0,false);
+            if(current<0){
+                boolean grades=host.getIntent().getBooleanExtra("showImportedGrades",false);
+                host.getIntent().removeExtra("showImportedGrades");
+                select(grades?1:settings.getVisibility()==VISIBLE?2:0,false);
+            }
             else if(settings.getVisibility()==GONE){
                 settings.setVisibility(VISIBLE);
                 if(current==2)select(0,true);

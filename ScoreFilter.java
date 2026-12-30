@@ -43,7 +43,7 @@ public final class ScoreFilter {
             .format(new java.util.Date(saved));
     }
     void received(String owner,List<Score> result){
-        if(!owner.equals(account) || !owner.equals(prefs.getString("account","")))return;
+        if(!owner.equals(account) || !owner.equals(Schools.owner(prefs)))return;
         if(!ScoreSnapshot.usable(result)){
             failed("未查到有效成绩");
             return;
@@ -68,7 +68,7 @@ public final class ScoreFilter {
     ScoreFilter(ScoreActivity page,Shell ui,ViewGroup body){
         this.page=page;
         prefs=page.getSharedPreferences("class_reminder",0);
-        account=prefs.getString("account","");
+        account=Schools.owner(prefs);
         status=(TextView)body.getChildAt(2);
         ScoreSnapshot cached=ScoreSnapshot.read(account,prefs.getString("grades.v1",null));
         if(cached!=null){
