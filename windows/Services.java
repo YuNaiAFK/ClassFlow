@@ -113,7 +113,7 @@ final class Services {
                 checking=false;
                 try{
                     Release r=get();if(r==null)throw new IOException();
-                    if(java.lang.module.ModuleDescriptor.Version.parse(r.version).compareTo(java.lang.module.ModuleDescriptor.Version.parse("1.1.8"))<=0){
+                    if(java.lang.module.ModuleDescriptor.Version.parse(r.version).compareTo(java.lang.module.ModuleDescriptor.Version.parse("1.1.9"))<=0){
                         if(manual)app.message("当前已是最新版本。");return;
                     }
                     if(JOptionPane.showConfirmDialog(app,"Windows "+r.version+" 正式版可用。现在下载单文件 EXE？","课表通更新",0)==0)download(r);
@@ -157,7 +157,6 @@ final class Services {
         dialog.add(bar);dialog.add(app.button("取消",false,()->worker.cancel(true)),"South");
         dialog.setSize(360,125);dialog.setLocationRelativeTo(app);worker.execute();dialog.setVisible(true);
     }
-    static final String[] TIMES={"08:30","10:20","14:00","15:50","19:00","20:30"};
     final Set<String> sent=new HashSet<>();
     Map<LocalDateTime,Integer> forecast=Map.of();
     long retry;
@@ -236,9 +235,11 @@ final class Services {
             protected void done(){try{if(location==place()&&key.equals(db.get("weatherKey"))){forecast=get();weatherSource=source;if(app.tab==0)app.draw();}}catch(Exception e){retry=System.currentTimeMillis()+300000;}}
         }.execute();
     }
-    String time(int slot){
-        String range=db.get("slot"+(2*slot+1));
-        return range.isBlank()?TIMES[slot]:range.split("-")[0];
+    String bellKey(int section){return "bell."+db.count("school")+"."+section;}
+    String range(int section){
+        String custom=db.get(bellKey(section)),raw=db.get("slot"+section);
+        if(section%2==0&&custom.isBlank()&&raw.isBlank())return range(section-1);
+        return ClassRules.resolve(section,custom,raw);
     }
     List<String> due(LocalDateTime now){
         List<String> result=new ArrayList<>();
@@ -246,14 +247,16 @@ final class Services {
         if(now.toLocalDate().isBefore(db.start)||w>53)return result;
         int lead=db.count("lead")==0?20:db.count("lead");
         int day=now.getDayOfWeek().getValue();
-        for(int i=0;i<TIMES.length;i++){
-            LocalDateTime time=now.toLocalDate().atTime(LocalTime.parse(time(i),java.time.format.DateTimeFormatter.ofPattern("H:mm")));
-            long seconds=Duration.between(now,time).getSeconds();
-            if(seconds<=0||seconds>7200)continue;
-            for(Course c:db.at(w,day,2*i+1)){
-                if(c.startSection<2*i+1)continue;
+        for(List<Course> courses:List.of(db.remote,db.local)){
+            for(Course c:courses){
+                if(c.dayOfWeek!=day||c.startSection<1||!ScheduleParser.weekIncluded(c.weeks,w))continue;
+                int minutes=ClassRules.minutes(range(c.startSection));
+                if(minutes<0)continue;
+                LocalDateTime time=now.toLocalDate().atStartOfDay().plusMinutes(minutes);
+                long seconds=Duration.between(now,time).getSeconds();
+                if(seconds<=0||seconds>7200)continue;
                 String key=time+c.name+c.room;
-                String info=time(i)+"  "+c.name+"  "+c.room;
+                String info=ClassRules.format(minutes)+"  "+c.name+"  "+c.room;
                 if(db.on("remind")&&seconds<=lead*60&&sent.add(key))result.add(info);
                 if(seconds<=3600&&db.get("rain").equals("true")){
                     int chance=0;

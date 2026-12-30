@@ -14,7 +14,7 @@ public final class AccountPanel {
     private final LinearLayout session;
 
     private static SharedPreferences store(Context c){
-        return c.getSharedPreferences("class_reminder",Context.MODE_PRIVATE);
+        return PrivateStore.get(c);
     }
     static boolean signedIn(SharedPreferences p){
         if(CampusClient.isWeb(Schools.selected(p)))return p.contains("lastSync")||p.contains("grades.v1");
@@ -76,6 +76,7 @@ public final class AccountPanel {
             .setNegativeButton("取消",null).setPositiveButton("退出登录",(d,i)->logout()).show();
     }
     private void logout(){
+        if(!PrivateStore.ready(host))return;
         request.clear();Feedback.clear();
         WeekRefresh.fullSyncStarted();
         if(Schools.school(host)!=0)Schools.clearWebSession();

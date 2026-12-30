@@ -27,7 +27,7 @@
 
     const/4 v1, 0x0
 
-    invoke-virtual {p1, v0, v1}, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    invoke-static {p1}, Lcom/hltz/classreminder/PrivateStore;->get(Landroid/content/Context;)Landroid/content/SharedPreferences;
 
     move-result-object p1
 

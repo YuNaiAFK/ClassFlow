@@ -12,6 +12,7 @@ class MainActivity extends android.app.Activity {
 class Store {
     Store(Context c){}
     native String account(); native String password(); native String sjms(); native String xnxq();
+    native List<ScheduleParser.KbRow> loadKbRows();
     native List<WeekInfo> loadWeeks(); native List<Course> loadCourses();
     native void saveWeeks(List<WeekInfo> weeks);
     native void saveKbMeta(List<ScheduleParser.KbRow> rows,String remark);

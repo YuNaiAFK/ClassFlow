@@ -67,7 +67,7 @@ public final class ScoreFilter {
     }
     ScoreFilter(ScoreActivity page,Shell ui,ViewGroup body){
         this.page=page;
-        prefs=page.getSharedPreferences("class_reminder",0);
+        prefs=PrivateStore.get(page);
         account=Schools.owner(prefs);
         status=(TextView)body.getChildAt(2);
         ScoreSnapshot cached=ScoreSnapshot.read(account,prefs.getString("grades.v1",null));

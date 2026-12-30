@@ -344,6 +344,7 @@ public final class Shell {
         ((TextView)notes).setText("点按课程可查看详情。为保证提醒准时送达，请允许自启动并将电池策略设为「不限制」。");
         ((MainActivity)a).accountPanel=new AccountPanel(this,settings);
         Rain.install(this,settings);
+        ClassTimes.install(this,settings);
         if(Schools.web(a)&&new Store(a).loadCourses().isEmpty()){
             schedule.setVisibility(GONE);notes.setVisibility(GONE);body.addView(webPage(),0);
         }

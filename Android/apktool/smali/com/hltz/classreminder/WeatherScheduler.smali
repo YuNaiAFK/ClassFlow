@@ -341,6 +341,7 @@
 
     .line 54
     :cond_5
+    if-lez v15, :skip_unset
     iget-object v14, v10, Lcom/hltz/classreminder/Course;->weeks:Ljava/lang/String;
 
     invoke-static {v14, v15}, Lcom/hltz/classreminder/ScheduleParser;->weekIncluded(Ljava/lang/String;I)Z
@@ -348,6 +349,7 @@
     move-result v14
 
     if-nez v14, :cond_6
+    :skip_unset
 
     move-object/from16 v18, v2
 
@@ -369,45 +371,16 @@
 
     .line 56
     :cond_6
-    sget-object v14, Lcom/hltz/classreminder/WeatherScheduler;->HOURS:[I
-
-    array-length v14, v14
-
+    iget v14, v10, Lcom/hltz/classreminder/Course;->startSection:I
+    invoke-static {v0, v14}, Lcom/hltz/classreminder/ClassTimes;->minutes(Landroid/content/Context;I)I
+    move-result v14
+    if-ltz v14, :skip_unset
     const/16 v17, 0x1
-
-    add-int/lit8 v14, v14, -0x1
-
-    move-object/from16 v18, v2
-
-    iget v2, v10, Lcom/hltz/classreminder/Course;->startSection:I
-
-    add-int/lit8 v2, v2, -0x1
-
     const/16 v16, 0x2
-
-    div-int/lit8 v2, v2, 0x2
-
+    move-object/from16 v18, v2
     move-object/from16 v19, v3
-
-    const/4 v3, 0x0
-
-    invoke-static {v3, v2}, Ljava/lang/Math;->max(II)I
-
-    move-result v2
-
-    invoke-static {v14, v2}, Ljava/lang/Math;->min(II)I
-
-    move-result v2
-
-    .line 57
-    sget-object v3, Lcom/hltz/classreminder/WeatherScheduler;->HOURS:[I
-
-    aget v3, v3, v2
-
-    .line 58
-    sget-object v14, Lcom/hltz/classreminder/WeatherScheduler;->MINS:[I
-
-    aget v2, v14, v2
+    div-int/lit8 v3, v14, 0x3c
+    rem-int/lit8 v2, v14, 0x3c
 
     .line 60
     nop

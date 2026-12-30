@@ -308,7 +308,11 @@
 
     .line 40
     :cond_2
-    if-lez v12, :cond_3
+    if-gtz v12, :check_week
+    move-object/from16 v16, v2
+    goto :goto_3
+
+    :check_week
 
     iget-object v15, v14, Lcom/hltz/classreminder/Course;->weeks:Ljava/lang/String;
 
@@ -326,41 +330,18 @@
     :cond_3
     iget v15, v14, Lcom/hltz/classreminder/Course;->startSection:I
 
-    add-int/lit8 v15, v15, -0x1
-
-    div-int/lit8 v15, v15, 0x2
-
-    invoke-static {v15}, Lcom/hltz/classreminder/ReminderScheduler;->clamp(I)I
-
+    invoke-static {v0, v15}, Lcom/hltz/classreminder/ClassTimes;->minutes(Landroid/content/Context;I)I
     move-result v15
-
-    .line 43
-    invoke-virtual {v10}, Ljava/util/Calendar;->clone()Ljava/lang/Object;
-
-    move-result-object v16
-
-    move-object/from16 v9, v16
-
-    check-cast v9, Ljava/util/Calendar;
-
-    .line 44
-    sget-object v16, Lcom/hltz/classreminder/ReminderScheduler;->HOURS:[I
-
-    aget v4, v16, v15
-
     move-object/from16 v16, v2
-
+    if-ltz v15, :goto_3
+    invoke-virtual {v10}, Ljava/util/Calendar;->clone()Ljava/lang/Object;
+    move-result-object v9
+    check-cast v9, Ljava/util/Calendar;
+    div-int/lit8 v4, v15, 0x3c
     const/16 v2, 0xb
-
     invoke-virtual {v9, v2, v4}, Ljava/util/Calendar;->set(II)V
-
-    .line 45
-    sget-object v2, Lcom/hltz/classreminder/ReminderScheduler;->MINS:[I
-
-    aget v2, v2, v15
-
+    rem-int/lit8 v2, v15, 0x3c
     const/16 v4, 0xc
-
     invoke-virtual {v9, v4, v2}, Ljava/util/Calendar;->set(II)V
 
     .line 46
@@ -431,31 +412,7 @@
 
     invoke-virtual {v2, v4, v1}, Landroid/content/Intent;->putExtra(Ljava/lang/String;I)Landroid/content/Intent;
 
-    .line 56
-    sget-object v4, Lcom/hltz/classreminder/ReminderScheduler;->HOURS:[I
-
-    aget v4, v4, v15
-
-    invoke-static {v4}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
-
-    move-result-object v4
-
-    sget-object v5, Lcom/hltz/classreminder/ReminderScheduler;->MINS:[I
-
-    aget v5, v5, v15
-
-    invoke-static {v5}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
-
-    move-result-object v5
-
-    filled-new-array {v4, v5}, [Ljava/lang/Object;
-
-    move-result-object v4
-
-    const-string v5, "%02d:%02d"
-
-    invoke-static {v5, v4}, Ljava/lang/String;->format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;
-
+    invoke-static {v15}, Lcom/hltz/classreminder/ClassRules;->format(I)Ljava/lang/String;
     move-result-object v4
 
     const-string v5, "classTime"

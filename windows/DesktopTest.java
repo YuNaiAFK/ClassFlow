@@ -25,6 +25,14 @@ class DesktopTest {
         var releases=new org.json.JSONArray("["+release+",{tag_name:'v9.0.0'},{prerelease:true,tag_name:'windows-v3.0.0'}]");
         assert Services.newest(releases).version().equals("1.2.0");
         assert Services.newest(new org.json.JSONArray("["+release.replace("github.com","example.com")+"]"))==null;
+        Path legacy=dir.resolve("legacy.properties");
+        Files.writeString(legacy,"start=2026-01-05\nowner=example_user\nremote=1\nremote0.name=example_course\ngrades=1\ng0.name=example_grade\n");
+        Planner migrated=new Planner(legacy);
+        assert !Files.readString(legacy).contains("example_");
+        Planner reopened=new Planner(legacy);
+        assert reopened.get("owner").equals("example_user")&&reopened.remote.getFirst().name.equals("example_course");
+        assert reopened.scores.getFirst().name.equals("example_grade");
+        reopened.clear();reopened.rollback();assert reopened.remote.size()==1&&reopened.scores.size()==1;
         Planner model=new Planner(file);
         model.start=LocalDate.now().with(DayOfWeek.MONDAY).minusWeeks(3);
         for(int i=0;i<5;i++){
@@ -68,6 +76,16 @@ class DesktopTest {
                     assert a.services.due(time).size()==1;
                     assert a.services.due(time).isEmpty();
                 }
+                sample.startSection=13;sample.endSection=14;
+                db.put("rain",false);
+                LocalDateTime late=db.start.atTime(21,10);
+                assert a.services.due(late).isEmpty();
+                db.put("slot13","21:30-22:30");
+                assert a.services.due(late).size()==1;
+                db.put(a.services.bellKey(13),"22:00");
+                assert a.services.due(late.plusMinutes(30)).size()==1;
+                db.p.remove(a.services.bellKey(13));db.p.remove("slot13");
+                sample.startSection=1;sample.endSection=2;
                 db.put("rainPlace",WeatherPlace.choice(6));
                 assert a.services.place()==WeatherPlace.CHAOHU;
                 db.put("rainPlace","");db.put("school",0);
@@ -100,6 +118,15 @@ class DesktopTest {
                 assert a.monday.getText().equals("未完成") && a.size.getValue().equals(18);
                 assert a.monday.getBackground().getRed()<100 && a.monday.getForeground().getRed()>200;
                 shot(a,dir.resolve("dark-settings.png"));
+                assert find(a,"设置作息时间")!=null;
+                JTextField[] inputs=new JTextField[ClassRules.MAX+1];
+                JPanel bells=a.bellFields(inputs);
+                assert inputs[13]!=null&&inputs[30]!=null;
+                bells.setSize(520,bells.getPreferredSize().height);bells.doLayout();
+                BufferedImage preview=new BufferedImage(520,390,BufferedImage.TYPE_INT_RGB);
+                Graphics2D graphics=preview.createGraphics();
+                graphics.setColor(a.paper);graphics.fillRect(0,0,520,390);
+                bells.printAll(graphics);graphics.dispose();ImageIO.write(preview,"png",dir.resolve("bells.png").toFile());
                 a.navigate(1);shot(a,dir.resolve("dark-grades.png"));
                 a.navigate(2);find(a,"浅色").doClick();
                 assert !a.dark && new Planner(file).get("theme").equals("light");

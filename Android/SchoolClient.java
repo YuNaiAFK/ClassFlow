@@ -23,6 +23,7 @@ public final class SchoolClient extends CampusClient {
         original=school==0?new LoginClient():null;
     }
     @Override public String login(String user,String password)throws IOException{
+        if(!PrivateStore.available())throw new IOException("请先解锁设备并重启应用");
         if(original==null){
             try{return super.login(user,password);}
             catch(TableLogin site){tableHome=site.home;verification=true;return "";}

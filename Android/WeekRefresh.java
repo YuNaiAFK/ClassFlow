@@ -44,7 +44,7 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
         if(a==screen)UpdateCheck.resume(a,pending);
         if(pending && a==screen){
             pending=false;
-            if(autoEnabled(screen))refresh(screen,false);
+            if(PrivateStore.available()&&autoEnabled(screen))refresh(screen,false);
         }
     }
     public void onActivityStopped(Activity a){
@@ -59,6 +59,7 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
         if(manual && screen!=null && !screen.isFinishing())Toast.makeText(screen,text,Toast.LENGTH_SHORT).show();
     }
     void refresh(MainActivity a,boolean manual){
+        if(!PrivateStore.ready(a))return;
         boolean vpn=Schools.web(a);
         if(busy || !a.btnSync.isEnabled()){notice(manual,"正在同步课表");return;}
         Store db=new Store(a.getApplicationContext());
@@ -89,6 +90,7 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
                 }else{
                     SchoolClient client=new SchoolClient(school);
                     client.login(user,password);
+                    if(!manual&&client.browserSync())throw new java.io.IOException("需要网页验证，请手动刷新");
                     html=client.fetchKbHtml(sjms,term,date);
                 }
                 ScheduleParser.KbResult page=ScheduleParser.parseKbHtml(html);
@@ -129,7 +131,7 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
                     if(ticket!=generation)return;
                     setBusy(false);
                     if(manual)UpdateCheck.failure(a,Feedback.Operation.WEEK,e);
-                    else if(vpn){
+                    else if(vpn||"需要网页验证，请手动刷新".equals(e.getMessage())){
                         Feedback.record(Feedback.Operation.WEEK,e);
                         Toast.makeText(a,"网页刷新失败，请手动刷新并确认登录。已保留原课表",Toast.LENGTH_LONG).show();
                     }

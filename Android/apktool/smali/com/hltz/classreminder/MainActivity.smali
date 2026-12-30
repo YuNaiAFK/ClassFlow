@@ -4272,16 +4272,8 @@
     invoke-virtual {v2, v3}, Landroid/widget/TextView;->setTextColor(I)V
 
     .line 928
-    iget-object v3, p1, Lcom/hltz/classreminder/ScheduleParser$KbRow;->timeText:Ljava/lang/String;
-
-    if-nez v3, :cond_2
-
-    const-string p1, ""
-
-    goto :goto_2
-
-    :cond_2
-    iget-object p1, p1, Lcom/hltz/classreminder/ScheduleParser$KbRow;->timeText:Ljava/lang/String;
+    invoke-static {p0, p1}, Lcom/hltz/classreminder/ClassTimes;->display(Landroid/content/Context;Lcom/hltz/classreminder/ScheduleParser$KbRow;)Ljava/lang/String;
+    move-result-object p1
 
     .line 930
     :goto_2

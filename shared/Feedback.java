@@ -14,11 +14,12 @@ final class Feedback {
     static final class Log {
         final Operation operation;
         final String code;
+        final String time=new java.text.SimpleDateFormat("HH:mm",java.util.Locale.ROOT).format(new java.util.Date());
         private Log(Operation op,String code){this.operation=op;this.code=code;}
         String preview(String version){
             return "课表通 "+version+"\n操作："+operation.label+"\n错误："+code;
         }
-        public String toString(){return operation.label+" · "+code;}
+        public String toString(){return time+"  "+operation.label+" · "+code;}
         String link(String version){return issue(preview(version));}
     }
     static final String HELP="\n\n可将以上日志发给开发者。GitHub 反馈公开可见，打开草稿后需自行提交。请勿补充个人信息。";
@@ -38,7 +39,7 @@ final class Feedback {
         else if("本地保存失败".equals(msg))code="E10 本地保存失败";
         else if("未读取到完整课表和成绩".equals(msg))code="E11 网页同步不完整";
         else if("请重新确认网页账号".equals(msg))code="E12 网页账号待确认";
-        else if(msg!=null && msg.contains("验证码"))code="E13 需要网页验证";
+        else if(msg!=null && (msg.contains("验证码")||msg.contains("需要网页验证")))code="E13 需要网页验证";
         else if(msg!=null && msg.startsWith("无法连接"))code="E14 教务系统连接失败";
         else if(error instanceof IllegalArgumentException || (msg!=null &&
             (msg.startsWith("未识别到")||msg.startsWith("未能读取")||msg.startsWith("网页数据不完整"))))code="E07 数据格式不匹配";

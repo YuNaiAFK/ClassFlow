@@ -7,15 +7,29 @@ import java.util.*;
 import java.util.function.*;
 
 final class Planner {
+    private static final String HEADER="ClassFlow-DPAPI-1:";
     final Path file;
+    private Planner committed;
+    void rollback(){if(committed!=null)restore(committed);}
+    private static byte[] protect(byte[] plain)throws IOException{
+        try{return com.sun.jna.platform.win32.Crypt32Util.cryptProtectData(plain);}
+        catch(RuntimeException|LinkageError e){throw new IOException("无法使用 Windows 数据保护服务",e);}
+        finally{Arrays.fill(plain,(byte)0);}
+    }
     final Properties p=new Properties();
     List<Course> local=new ArrayList<>(), remote=new ArrayList<>();
     List<Score> scores=new ArrayList<>();
     LocalDate start=LocalDate.now().with(DayOfWeek.MONDAY);
     Planner(Path path)throws IOException{
         file=path;
-        if(!Files.exists(file))return;
-        try(InputStream in=Files.newInputStream(file)){p.load(in);}
+        if(Files.notExists(file)){committed=snapshot();return;}
+        byte[] data=Files.readAllBytes(file);
+        boolean encrypted=new String(data,0,Math.min(data.length,HEADER.length()),java.nio.charset.StandardCharsets.US_ASCII).equals(HEADER);
+        if(encrypted)try{
+            data=com.sun.jna.platform.win32.Crypt32Util.cryptUnprotectData(
+                Base64.getDecoder().decode(Arrays.copyOfRange(data,HEADER.length(),data.length)));
+        }catch(RuntimeException|LinkageError e){throw new IOException("无法读取已加密数据，请使用原 Windows 账户。原文件未更改。",e);}
+        try{p.load(new ByteArrayInputStream(data));}finally{Arrays.fill(data,(byte)0);}
         start=LocalDate.parse(p.getProperty("start"));
         for(String key:List.of("local","remote")){
             for(int i=0;i<count(key);i++){
@@ -30,6 +44,8 @@ final class Planner {
             Score s=new Score();s.name=get(k+"name");s.credit=get(k+"credit");s.gpa=get(k+"gpa");
             s.term=get(k+"term");s.score=get(k+"score");s.nature=get(k+"nature");s.examType=get(k+"type");scores.add(s);
         }
+        committed=snapshot();
+        if(!encrypted)save();
     }
     private Planner(Planner source){file=source.file;restore(source);}
     Planner snapshot(){return new Planner(this);}
@@ -66,8 +82,11 @@ final class Planner {
         Files.createDirectories(file.getParent());
         Path tmp=Files.createTempFile(file.getParent(),"data",".tmp");
         try{
-            try(OutputStream out=Files.newOutputStream(tmp)){p.store(out,"ClassFlow");}
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            p.store(bytes,"ClassFlow");
+            Files.writeString(tmp,HEADER+Base64.getEncoder().encodeToString(protect(bytes.toByteArray())));
             Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+            committed=snapshot();
         }finally{Files.deleteIfExists(tmp);}
     }
     void clear(){

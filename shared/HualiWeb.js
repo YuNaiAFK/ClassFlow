@@ -10,26 +10,36 @@
         const date=d=>d.toISOString().slice(0,10);
         const day=n=>Number(n)||" 一二三四五六日天".indexOf(n);
         const lessons=[],marks=[];
-        let term,start,identified=!!tableLogin||!!window.__classflowTablePortal,invalid=false;
-        function lesson(name,d,slot,w,room,teacher){
+        let end=0,term,start,identified=!!tableLogin||!!window.__classflowTablePortal,invalid=false;
+        function lesson(name,d,slot,w,room,teacher,hours=""){
             const sec=slot.match(/(\d{1,2})(?:\s*[-~至—,，]\s*(\d{1,2}))?/);
-            const span=w.replace(/[第周次\s()（）单双]/g,"").replace(/[~至—]/g,"-").replace(/[，、]/g,",");
-            if(!name||!sec||d<1||d>8||!/^(\d{1,2}(-\d{1,2})?,)*\d{1,2}(-\d{1,2})?$/.test(span)){invalid=true;return;}
+            if(!name||!sec||d<1||d>8){invalid=true;return;}
             const a=+sec[1],b=+(sec[2]||sec[1]);
             if(a<1||b<a||b>30){invalid=true;return;}
             const weeks=[];
-            for(const part of span.split(",")){
-                const [lo,hi=lo]=part.split("-").map(Number);
-                if(lo<1||hi<lo||hi>53){invalid=true;return;}
-                for(let n=lo;n<=hi;n++)if(w.includes("单")?n%2:w.includes("双")?!(n%2):true)weeks.push(n);
+            const normalized=w.replace(/[第次\s()（）]/g,"").replace(/[~～至—–]/g,"-").replace(/[，、;；]/g,",")
+                .replace(/([周单双]),/g,"$1;");
+            for(const group of normalized.split(";")){
+                const span=group.replace(/[单双周]/g,"");
+                if(!/^(\d{1,2}(-\d{1,2})?,)*\d{1,2}(-\d{1,2})?$/.test(span)){invalid=true;return;}
+                for(const part of span.split(",")){
+                    const [lo,hi=lo]=part.split("-").map(Number);
+                    if(lo<1||hi<lo||hi>53){invalid=true;return;}
+                    end=Math.max(end,hi);
+                    for(let n=lo;n<=hi;n++)if(group.includes("单")?n%2:group.includes("双")?!(n%2):true)weeks.push(n);
+                }
             }
-            if(weeks.length)lessons.push({name,d:d===8?7:d,a,b,weeks,room,teacher});
+            const times=(hours||slot).replace(/：/g,":").match(/(?:[01]?\d|2[0-3]):[0-5]\d/g);
+            const time=times?times.slice(0,2).join("-"):"";
+            if(weeks.length)lessons.push({name,d:d===8?7:d,a,b,weeks,room,teacher,time});
         }
         for(const doc of docs){
             const text=(doc.title||"")+" "+((doc.body&&(doc.body.innerText||doc.body.textContent))||"");
             if(/乘方|entss\.cn/i.test(text+" "+doc.URL))identified=true;
             const t=text.match(/(20\d\d)\s*[-—~至]\s*(20\d\d)\s*(?:学年)?\s*[-第]?\s*([一二三123])(?:学期)?/);
             if(t&&!term)term=t[1]+"-"+t[2]+"-"+day(t[3]);
+            const total=text.match(/(?:教学周数|学期周数|总周数|本学期共|共计|共)\s*[:：]?\s*(\d{1,2})\s*(?:个教学)?周/);
+            if(total&&+total[1]<=53)end=Math.max(end,+total[1]);
             const first=text.match(/(?:开学日期|学期开始日期|第[一1]周(?:周一|星期一)?)\s*[:：(\[（]?\s*(20\d\d)[年./-](\d{1,2})[月./-](\d{1,2})/);
             if(!first&&!start&&t){
                 const current=text.match(/(?:当前|本周为|今天是)\s*(?:是|为)?\s*第(\d{1,2})周/);
@@ -46,6 +56,8 @@
                 if(dt.getUTCDay()===1&&dt.getUTCMonth()===first[2]-1)start=dt;
             }
             for(const opt of doc.querySelectorAll("option")){
+                const numbered=value(opt).match(/^第(\d{1,2})周$/);
+                if(numbered&&+numbered[1]<=53)end=Math.max(end,+numbered[1]);
                 if(/^第[一1]周$/.test(value(opt))&&/^20\d\d-\d\d-\d\d$/.test(opt.value)){
                     const dt=new Date(opt.value+"T00:00:00Z");
                     if(dt.getUTCDay()===1)start=dt;
@@ -68,14 +80,14 @@
                             get("考核方式","考试类型"),get("学年学期","开课学期","学期")||term||"",get("绩点","课程绩点","GPA")]);
                     }else if(name>=0&&row[name]&&dow>=0&&slot>=0&&week>=0){
                         const d=(row[dow]||"").match(/[1-7一二三四五六日天]/);
-                        lesson(row[name],d?day(d[0]):0,row[slot]||"",row[week]||"",get("上课地点","教室","地点"),get("任课教师","授课教师","教师","老师"));
+                        lesson(row[name],d?day(d[0]):0,row[slot]||"",row[week]||"",get("上课地点","教室","地点"),get("任课教师","授课教师","教师","老师"),get("上课时间","起止时间","时间"));
                     }else if(grid>0&&row.length===h.length&&/\d/.test(row[grid-1])){
                         for(let i=grid;i<Math.min(grid+7,row.length);i++){
                             if(!row[i]||/^[-—]+$/.test(row[i]))continue;
                             const lines=row[i].split(/\n+/).map(s=>s.trim());
-                            const w=row[i].match(/(?:周次[:：]\s*|第)?[\d,，、~至—-]+周(?:[（(]?[单双]周?[）)]?)?/);
+                            const w=row[i].match(/(?:第)?[\d,，、~～至—–-]+周(?:[（(]?[单双]周?[）)]?)?/g);
                             const field=re=>((row[i].match(re)||[])[1]||"").trim();
-                            lesson(lines[0].replace(/^课程名称[:：]/,""),i-grid+1,row[grid-1],w?w[0]:"",
+                            lesson(lines[0].replace(/^课程名称[:：]/,""),i-grid+1,row[grid-1],w?w.join(","):"",
                                 field(/(?:教室|地点)[:：]([^\n]+)/),field(/(?:教师|老师)[:：]([^\n]+)/));
                         }
                     }
@@ -86,13 +98,12 @@
         let schedule="",grades="";
         if(!invalid&&lessons.length&&start&&term){
             let meta="classflow:table "+term+" ";
-            const end=Math.max(...lessons.map(c=>Math.max(...c.weeks)));
             for(let n=1;n<=end;n++)meta+='<option value="'+date(new Date(+start+604800000*(n-1)))+'">第'+n+'周</option>';
             const html=lessons.map(c=>{
                 const cells=Array(7).fill("<td></td>");
                 cells[c.d-1]="<td><div class='item-box'><p>"+c.name+"</p><p>教师："+c.teacher+
                     "</p><span data-src='item1.png'>"+c.room+"</span>第"+c.weeks.join(",")+"周</div></td>";
-                return "<tr><td>"+c.a+"~"+c.b+"节</td>"+cells.join("")+"</tr>";
+                return "<tr><td>"+c.a+"~"+c.b+"节 "+c.time+"</td>"+cells.join("")+"</tr>";
             }).join("");
             schedule=encodeURIComponent(meta)+"|"+encodeURIComponent(html);
         }

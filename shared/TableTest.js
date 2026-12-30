@@ -23,9 +23,15 @@ async function check(school,task,tables,calendar="第一周：2026-09-07"){
             const out=await check(id,"all",[t,scores]);
             assert.match(out,id<3?/^ok:classflow/:/^cf:classflow/);
             assert(decodeURIComponent(out).includes("第1,3,5,7,9,11,13,15周"));
+            assert(decodeURIComponent(out).includes(">第16周</option>"));
             if(id===4&&process.argv[2])fs.writeFileSync(process.argv[2],"ok:"+out.slice(3));
         }
         assert(decodeURIComponent(await check(id,"grades",[scores])).includes("88"));
+        const special=table([["课程名称","星期","上课节次","周次","上课时间"],["实验","周三","13-14","1-8周(单)，9-16周(双)","21:10-22:30"]]);
+        const mixed=decodeURIComponent(await check(id,"all",[special]));
+        assert(mixed.includes("第1,3,5,7,10,12,14,16周")&&mixed.includes("13~14节 21:10-22:30"));
+        const extended=await check(id,"all",[list],"第一周：2026-09-07 本学期共20周");
+        assert(decodeURIComponent(extended).includes(">第20周</option>"));
         assert.equal(await check(id,"all",[list],""),"calendar");
         assert.equal(await check(id,"all",[]),"tables");
     }

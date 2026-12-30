@@ -150,7 +150,7 @@ public class ScheduleParser {
         course.room = cleanRoom(firstMatch(str, "item1\\.png'>([^<]*)</span>"));
         course.weeks = firstMatch(str, "item3\\.png'>([^<]*)</span>");
         if (course.weeks.isEmpty()) {
-            course.weeks = firstMatch(str, "(第[0-9,，\\-]+周)");
+            course.weeks = ClassRules.label(str);
         }
         String strFirstMatch = firstMatch(str, "星期(.)");
         if (strFirstMatch.isEmpty()) {
@@ -261,36 +261,6 @@ public class ScheduleParser {
     }
 
     public static boolean weekIncluded(String str, int i) {
-        if (str == null || str.trim().isEmpty()) {
-            return true;
-        }
-        Matcher matcher = Pattern.compile("第([0-9,，\\-]+)周").matcher(str);
-        if (!matcher.find()) {
-            return true;
-        }
-        for (String str2 : matcher.group(1).split("[,，]")) {
-            String strTrim = str2.trim();
-            if (!strTrim.isEmpty()) {
-                if (strTrim.contains("-")) {
-                    String[] strArrSplit = strTrim.split("-");
-                    try {
-                        int i2 = Integer.parseInt(strArrSplit[0].trim());
-                        int i3 = Integer.parseInt(strArrSplit[1].trim());
-                        if (i >= i2 && i <= i3) {
-                            return true;
-                        }
-                    } catch (Exception e) {
-                    }
-                } else {
-                    try {
-                        if (Integer.parseInt(strTrim) == i) {
-                            return true;
-                        }
-                    } catch (Exception e2) {
-                    }
-                }
-            }
-        }
-        return false;
+        return ClassRules.included(str,i);
     }
 }

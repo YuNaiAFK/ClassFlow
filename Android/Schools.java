@@ -10,7 +10,7 @@ public final class Schools {
     static final String HSTC="hstc", ORIGINAL="hltz", LAN="campus122";
     static final String[] IDS={ORIGINAL,HSTC,LAN,"nepu","hfzy"};
     static final String[] NAMES={"华立教务 · www.hltz.net","韩山师范学院 · jwgl.hstc.edu.cn","广州东华职业学院 · 10.10.0.122","东北石油大学 · WebVPN","合肥职业技术学院 · WebVPN"};
-    static SharedPreferences prefs(Context c){return c.getSharedPreferences("class_reminder",0);}
+    static SharedPreferences prefs(Context c){return PrivateStore.get(c);}
     static int selected(SharedPreferences p){
         String id=p.getString("school",ORIGINAL);
         return Math.max(0,Arrays.asList(IDS).indexOf(id));
@@ -38,7 +38,8 @@ public final class Schools {
     static void openWeb(Context context){sync((MainActivity)context,null);}
     static void sync(MainActivity host,ScoreFilter filter){
         int school=school(host);
-        if(!CampusClient.isWeb(school)||WeekRefresh.instance.busy)return;
+        if(!CampusClient.isWeb(school)||!PrivateStore.ready(host))return;
+        if(WeekRefresh.instance.busy){Toast.makeText(host,"正在刷新课表，请稍后再试",Toast.LENGTH_SHORT).show();return;}
         WeekRefresh.fullSyncStarted();
         int ticket=WeekRefresh.instance.generation;
         new Thread(()->{

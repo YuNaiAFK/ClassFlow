@@ -4,6 +4,22 @@ import java.text.SimpleDateFormat;
 class WeekTest {
  static Course item(String room,String weeks){ Course c=new Course();c.name="数学";c.room=room;c.weeks=weeks;return c; }
  public static void main(String[] args)throws Exception{
+    assert !ScheduleParser.weekIncluded("第1-16周（单）",2);
+    assert !ScheduleParser.weekIncluded("1-8周",12);
+    assert ScheduleParser.weekIncluded("第1-8周(单)，第10–16周（双）",12);
+    assert !ScheduleParser.weekIncluded("第1-8周(单)，第10–16周（双）",11);
+    assert !ScheduleParser.weekIncluded("2,4,6,8周",3);
+    assert !ScheduleParser.weekIncluded(ClassRules.label("<b>第1-16周(双)</b>"),1);
+    assert ClassRules.normalize("8：00~09:10").equals("08:00-09:10");
+    assert ClassRules.resolve(13,"","").isEmpty();
+    assert ClassRules.resolve(13,"","21:35").equals("21:35");
+    assert ClassRules.resolve(13,"20:30","21:35").equals("20:30");
+    try{ClassRules.normalize("19:00-18:00");throw new AssertionError();}catch(IllegalArgumentException ok){}
+    javax.crypto.SecretKey key=javax.crypto.KeyGenerator.getInstance("AES").generateKey();
+    byte[] sealed=LocalCipher.seal(key,"courses","测试课表");
+    assert LocalCipher.open(key,"courses",sealed).equals("测试课表");
+    try{LocalCipher.open(key,"grades.v1",sealed);throw new AssertionError();}
+    catch(java.security.GeneralSecurityException ok){}
     Course original=item("A","第1-6周"),incoming=item("B","第1-6周");
     WeekData.merge(Arrays.asList(original),Arrays.asList(incoming),2,6);
     assert original.weeks.equals("第1-6周")&&incoming.weeks.equals(original.weeks);
