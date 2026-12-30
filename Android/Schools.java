@@ -1,0 +1,85 @@
+package com.hltz.classreminder;
+
+import android.content.*;
+import android.app.*;
+import android.widget.*;
+import android.view.*;
+import java.util.*;
+
+public final class Schools {
+    static final String HSTC="hstc", ORIGINAL="hltz", LAN="campus122";
+    static final String[] IDS={ORIGINAL,HSTC,LAN,"nepu"};
+    static final String[] NAMES={"华立教务 · www.hltz.net","韩山师范学院 · jwgl.hstc.edu.cn","广州东华职业学院 · 10.10.0.122","东北石油大学 · WebVPN"};
+    static SharedPreferences prefs(Context c){return c.getSharedPreferences("class_reminder",0);}
+    static int selected(SharedPreferences p){
+        String id=p.getString("school",ORIGINAL);
+        return Math.max(0,Arrays.asList(IDS).indexOf(id));
+    }
+    public static int school(Context c){return selected(prefs(c));}
+    static boolean web(Context c){return school(c)==CampusClient.NEPU;}
+    static void openWeb(Context c){
+        try{c.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(CampusClient.WEBVPN)));}
+        catch(ActivityNotFoundException | SecurityException ex){
+            Toast.makeText(c,"请在浏览器打开 "+CampusClient.WEBVPN,Toast.LENGTH_LONG).show();
+        }
+    }
+    static Button webButton(Shell ui){
+        Button b=new Button(ui.a);ui.style(b);b.setText("打开东北石油大学 WebVPN");
+        b.setOnClickListener(v->openWeb(ui.a));return b;
+    }
+    static String owner(SharedPreferences p){
+        return p.getBoolean("portalImported",false)?p.getString("portalProfile",""):p.getString("account","");
+    }
+    static void install(Shell ui,LinearLayout panel){
+        MainActivity host=(MainActivity)ui.a;
+        SharedPreferences p=prefs(host);
+        int current=selected(p);
+        boolean portal=current!=0;
+        boolean active=AccountPanel.signedIn(p);
+        TextView caption=new TextView(host);
+        Shell.type(caption,14,ui.ink);caption.setText("学校");
+        caption.setPadding(ui.dp(6),ui.dp(8),0,ui.dp(8));
+        panel.addView(caption,0);
+        TextView picker=new TextView(host);
+        Shell.type(picker,15,ui.primary);
+        picker.setGravity(Gravity.CENTER_VERTICAL);
+        picker.setBackground(ui.shape(ui.pill,20));
+        picker.setPadding(ui.dp(14),ui.dp(12),ui.dp(14),ui.dp(12));
+        picker.setMinimumHeight(ui.dp(48));
+        picker.setText(NAMES[current]+(active?"":"  ▾"));
+        panel.addView(picker,1,new LinearLayout.LayoutParams(-1,-2));
+        if(!active)picker.setOnClickListener(v->{
+            if(!host.btnSync.isEnabled()){Toast.makeText(host,"请等待同步完成",Toast.LENGTH_SHORT).show();return;}
+            new AlertDialog.Builder(host).setTitle("选择学校").setSingleChoiceItems(NAMES,current,(dialog,index)->{
+                dialog.dismiss();
+                if(index==current)return;
+                if(AccountPanel.signedIn(p))return;
+                AccountPanel.begin(null);
+                WeekRefresh.fullSyncStarted();
+                SharedPreferences.Editor edit=p.edit().putString("school",IDS[index]);
+                if(portal)clearWebSession();
+                edit.remove("portalProfile").remove("portalImported");
+                for(String key:new String[]{"lastSync","semesterStart","sjms","xnxq","weeks","courses","kb_rows","kb_remark"})edit.remove(key);
+                edit.remove("account").remove("password").remove("grades.v1").remove("authenticated").apply();
+                host.getIntent().putExtra("reopenAppearance",true);
+                host.recreate();
+            }).setNegativeButton("取消",null).show();
+        });
+        if(!portal)return;
+        TextView hint=new TextView(host);
+        Shell.type(hint,14,ui.ink);
+        hint.setText(current==2?"请先连接东华校园网。仅在教务入口跳转至 HTTPS 登录页后提交密码。":"请使用韩师教务账号登录。如学校要求额外验证，应用会停止同步。");
+        hint.setPadding(ui.dp(6),ui.dp(12),ui.dp(6),ui.dp(8));
+        panel.addView(hint,2);
+        if(web(host)){
+            hint.setText(CampusClient.WEBVPN_HINT);
+            panel.getChildAt(panel.indexOfChild(host.btnSync)+1).setVisibility(View.GONE);
+            host.btnSync.setVisibility(View.GONE);
+            panel.addView(webButton(ui),3,new LinearLayout.LayoutParams(-1,-2));
+        }
+    }
+    static void clearWebSession(){
+        android.webkit.CookieManager.getInstance().removeAllCookies(null);
+        android.webkit.WebStorage.getInstance().deleteAllData();
+    }
+}

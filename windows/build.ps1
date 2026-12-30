@@ -1,19 +1,22 @@
 param([switch]$TestOnly)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
-Set-Location "$PSScriptRoot/.."
-$t="tools/desktop"
+Push-Location $PSScriptRoot
+try {
+$t="tools"
 New-Item -ItemType Directory -Force $t |Out-Null
 if(!(Test-Path "$t/flatlaf.jar")){
     curl.exe -fsSL https://repo.maven.apache.org/maven2/com/formdev/flatlaf/3.6/flatlaf-3.6.jar -o "$t/flatlaf.jar"
 }
 $b=New-Item -ItemType Directory "$t/build-$(New-Guid)"
 New-Item -ItemType Directory "$b/input","$b/classes","$b/test"|Out-Null
-$j="jadx/sources/com/hltz/classreminder"
-javac --release 21 -encoding UTF-8 -cp "$t/flatlaf.jar" -d "$b/classes" "$j/Course.java" "$j/WeekInfo.java" "$j/ScheduleParser.java" CampusClient.java Feedback.java Score.java ScoreParser.java ScoreStats.java ScoreTerms.java windows/Planner.java windows/DesktopApp.java
-Copy-Item apktool/res/mipmap-xxhdpi/ic_launcher.png "$b/classes/icon.png"
+$j="../shared"
+javac --release 21 -encoding UTF-8 -cp "$t/flatlaf.jar" -d "$b/classes" "$j/Course.java" "$j/WeekInfo.java" "$j/ScheduleParser.java" "$j/CampusClient.java" "$j/Feedback.java" "$j/Score.java" "$j/ScoreParser.java" "$j/ScoreStats.java" "$j/ScoreTerms.java" Planner.java DesktopApp.java
+Copy-Item icon.png "$b/classes/icon.png"
 $cp="$b/classes;$t/flatlaf.jar;$b/test"
-javac -encoding UTF-8 -cp $cp -d "$b/test" windows/DesktopTest.java SchoolTest.java
+javac -encoding UTF-8 -cp $cp -d "$b/test" DesktopTest.java "$j/SchoolTest.java" "$j/FeedbackTest.java" "$j/ScoreTest.java"
+java -ea -cp $cp com.hltz.classreminder.ScoreTest
+java -ea -cp $cp com.hltz.classreminder.FeedbackTest
 java -ea -cp $cp com.hltz.classreminder.SchoolTest
 java -ea -cp $cp com.hltz.classreminder.DesktopTest "$b/test"
 Write-Host "$b/test"
@@ -28,8 +31,15 @@ try{
     $ico.Write([int]22)
     $ico.Write($png)
 }finally{$ico.Dispose()}
-jpackage --icon "$b/icon.ico" --type app-image --dest "$b/out" --name 课表通 --app-version 1.0.1 --input "$b/input" --main-jar ClassFlow.jar --main-class com.hltz.classreminder.DesktopApp --add-modules java.desktop,java.logging,jdk.crypto.ec,jdk.charsets --java-options "-Dfile.encoding=UTF-8"
+$version='1.0.3'
+jpackage --icon "$b/icon.ico" --type app-image --dest "$b/out" --name 课表通 --app-version $version --input "$b/input" --main-jar ClassFlow.jar --main-class com.hltz.classreminder.DesktopApp --add-modules java.desktop,java.logging,jdk.crypto.ec,jdk.charsets --java-options "-Dfile.encoding=UTF-8"
 $dest="$b/out/课表通"
-Copy-Item windows/使用说明.txt $dest
+Copy-Item 使用说明.txt $dest
 [IO.Compression.ZipFile]::CreateFromDirectory($dest,"$b/ClassFlow-Windows-x64.zip",[IO.Compression.CompressionLevel]::Optimal,$true)
-Write-Host "$dest"
+$release="$PSScriptRoot/releases/v$version"
+if(Test-Path -LiteralPath $release){$release+="-$(Get-Date -Format yyyyMMdd-HHmmss)"}
+New-Item -Type Directory -Path $release|Out-Null
+Copy-Item -LiteralPath $dest -Destination $release -Recurse
+Copy-Item -LiteralPath "$b/ClassFlow-Windows-x64.zip" -Destination $release
+Write-Host "$release"
+} finally { Pop-Location }

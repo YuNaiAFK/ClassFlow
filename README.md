@@ -2,7 +2,11 @@
 
 在 Android 手機上查看課表、設定上課提醒，並依學期查詢成績。同步課表並成功查詢一次成績後，即使沒有網路，也能查看上次儲存的資料。
 
-**[下載 Android 正式版](https://github.com/YuNaiAFK/ClassFlow/releases/latest)** · **[下載 Windows x64 便攜版](https://github.com/YuNaiAFK/ClassFlow/releases/tag/windows-v1.0.1)** · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues)
+**[下載 Android 正式版](https://github.com/YuNaiAFK/ClassFlow/releases/latest)** · **[下載 Windows x64 便攜版](https://github.com/YuNaiAFK/ClassFlow/releases/tag/windows-v1.0.3)** · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues)
+
+## 東北石油大學
+
+Android 在設定中選擇「东北石油大学 · WebVPN」，Windows 則在同步課表或查詢成績時選擇。開啟[校方 WebVPN](https://webvpn.nepu.edu.cn/) 後，請在瀏覽器完成統一身分驗證，再進入教務系統查看。若有掃碼選項，請親自掃碼，勿轉傳登入 QR Code。此入口不會自動同步課表或成績。
 
 ## Windows 版
 
@@ -57,21 +61,24 @@
 
 ## 開發與建置
 
-本專案以既有 APK 為基礎，使用 Apktool、Smali 與 Java 建置。請使用 [build.ps1](build.ps1)，而非 Gradle。
+兩個平台共用 [shared](shared/) 的教務連線、資料解析與回報範本。請保留此目錄，並從專案根目錄執行下列指令。
+
+- [windows](windows/)：在 Windows x64 安裝 JDK 21 與 PowerShell 7.4 以上，執行 `pwsh -File ./windows/build.ps1`。首次建置會下載 FlatLaf。EXE 與完整 ZIP 位於 `windows/releases/`。
+- [Android](Android/)：以既有 APK 為基礎，使用 Apktool、Smali 與 Java 建置。根目錄的 [build.ps1](build.ps1) 仍可用來建置 Android 版。
 
 <details>
 <summary>在 Windows 建置 APK</summary>
 
 1. 安裝 PowerShell 7.4 以上、JDK 21、Android SDK Platform 36 與 Build Tools 36.0.0。
 2. 將 JDK 的 <code>bin</code> 目錄加入 <code>PATH</code>，並將 <code>ANDROID_HOME</code> 設為 Android SDK 根目錄。
-3. 下載 [Apktool 3.0.3](https://github.com/iBotPeaches/Apktool/releases/tag/v3.0.3)，將 JAR 檔放在專案的 <code>tools/apktool.jar</code>。
+3. 下載 [Apktool 3.0.3](https://github.com/iBotPeaches/Apktool/releases/tag/v3.0.3)，將 JAR 檔放在專案的 <code>Android/tools/apktool.jar</code>。
 4. 在專案根目錄執行：
 
 ~~~powershell
-pwsh -File ./build.ps1
+pwsh -File ./Android/build.ps1
 ~~~
 
-腳本會執行週次合併與成績解析測試，接著建置、簽署並驗證 <code>课表通.apk</code>。首次執行時會在本機建立測試簽章。使用不同簽章的 APK 無法直接覆蓋安裝。
+腳本會執行週次合併與成績解析測試，接著建置、簽署並驗證 <code>Android/课表通.apk</code>。首次執行時會在本機建立測試簽章。使用不同簽章的 APK 無法直接覆蓋安裝。
 
 </details>
 
@@ -80,12 +87,12 @@ pwsh -File ./build.ps1
 
 | 模組 | 主要檔案 |
 | --- | --- |
-| 原有程式與資源 | [apktool/](apktool/) |
-| 介面與分頁切換 | [Shell.java](Shell.java)、[Tabs.java](Tabs.java) |
-| 課表更新與週次合併 | [WeekRefresh.java](WeekRefresh.java)、[WeekData.java](WeekData.java) |
-| 成績解析、篩選與統計 | [ScoreParser.java](ScoreParser.java)、[ScoreFilter.java](ScoreFilter.java)、[ScoreStats.java](ScoreStats.java) |
-| 成績快取 | [ScoreSnapshot.java](ScoreSnapshot.java) |
-| 版本檢查與下載 | [Releases.java](Releases.java)、[UpdateCheck.java](UpdateCheck.java)、[ApkTransfer.java](ApkTransfer.java) |
-| 編譯用型別宣告 | [Api.java](Api.java)，不會封裝進 APK |
+| 原有程式與資源 | [apktool/](Android/apktool/) |
+| 介面與分頁切換 | [Shell.java](Android/Shell.java)、[Tabs.java](Android/Tabs.java) |
+| 課表更新與週次合併 | [WeekRefresh.java](Android/WeekRefresh.java)、[WeekData.java](Android/WeekData.java) |
+| 成績解析、篩選與統計 | [ScoreParser.java](shared/ScoreParser.java)、[ScoreFilter.java](Android/ScoreFilter.java)、[ScoreStats.java](shared/ScoreStats.java) |
+| 成績快取 | [ScoreSnapshot.java](Android/ScoreSnapshot.java) |
+| 版本檢查與下載 | [Releases.java](Android/Releases.java)、[UpdateCheck.java](Android/UpdateCheck.java)、[ApkTransfer.java](Android/ApkTransfer.java) |
+| 編譯用型別宣告 | [Api.java](Android/Api.java)，不會封裝進 APK |
 
 </details>

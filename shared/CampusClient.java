@@ -1,0 +1,161 @@
+package com.hltz.classreminder;
+
+import java.io.*;
+import java.net.*;
+import java.util.*;
+import java.util.regex.*;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+// One immutable school per sync/query, including redirects and follow-up requests.
+public class CampusClient {
+    private final int school;
+    private final java.util.function.Function<byte[],String> encode;
+    public static final int NEPU=3;
+    public static final String WEBVPN="https://webvpn.nepu.edu.cn/";
+    public static final String WEBVPN_HINT="请在校方网页选择统一身份认证。如有扫码选项，请本人扫码。暂不支持自动同步课表和成绩。";
+    static final String DONGHUA="http://10.10.0.122/jsxsd";
+    private final URL entry;
+    private URL secureHome;
+    private final CookieManager cookies=new CookieManager(null,CookiePolicy.ACCEPT_ORIGINAL_SERVER);
+    private String base;
+    private URL page;
+    CampusClient(int school,java.util.function.Function<byte[],String> encode){
+        this.school=school;
+        this.encode=encode;
+        try{
+            switch(school){
+                case 0:entry=new URL("https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx");break;
+                case 1:entry=new URL("https://jwgl.hstc.edu.cn/");break;
+                case 2:entry=new URL(DONGHUA);break;
+                default:throw new IllegalArgumentException("未知学校");
+            }
+        }catch(MalformedURLException e){throw new AssertionError(e);}
+    }
+    static void check(URL home,URL target)throws IOException{
+        if(!"https".equals(target.getProtocol()) || !home.getHost().equalsIgnoreCase(target.getHost())
+            || target.getUserInfo()!=null || (target.getPort()!=-1 && target.getPort()!=443))
+            throw new IOException("教务系统要求切换登录站点，已停止请求");
+    }
+    static String loginBase(URL home,URL page,String html)throws IOException{
+        check(home,page);
+        Matcher forms=Pattern.compile("(?is)<form\\b([^>]*)>(.*?)</form>").matcher(html);
+        while(forms.find()){
+            Matcher action=Pattern.compile("(?i)\\saction\\s*=\\s*['\"]([^'\"]+)['\"]").matcher(forms.group(1));
+            String fields=forms.group(2);
+            if(!action.find() || !fields.contains("userAccount") || !fields.contains("userPassword")
+                || !fields.contains("encoded"))continue;
+            URL dest=new URL(page,action.group(1));
+            check(home,dest);
+            if(!dest.getFile().matches("/(?:jsxsd/)?xk/LoginToXk"))continue;
+            if(fields.contains("验证码") || fields.contains("RANDOMCODE"))
+                throw new IOException("学校要求验证码，暂不支持自动登录");
+            return "https://"+home.getHost()+dest.getPath().replace("/xk/LoginToXk","");
+        }
+        throw new IOException("学校登录表单不兼容，未提交账号密码");
+    }
+    static URL campusRedirect(URL from,String location)throws IOException{
+        URL next=new URL(from,location);
+        if("https".equals(next.getProtocol())){
+            URL allowed=new URL("jwc.gzdhxy.com".equalsIgnoreCase(next.getHost())
+                ?"https://jwc.gzdhxy.com/":"https://10.10.0.122/");
+            check(allowed,next);
+            return next;
+        }
+        if(!"http".equals(next.getProtocol()) || !"10.10.0.122".equals(next.getAuthority())
+            || !next.getPath().startsWith("/jsxsd/"))
+            throw new IOException("东华教务跳转地址异常，未提交密码");
+        return next;
+    }
+    // Public landing page only. Never use HTTP responses as login forms.
+    private URL campusLogin()throws IOException{
+        URL url=entry;
+        for(int hop=0;hop<5;hop++){
+            HttpURLConnection c=(HttpURLConnection)url.openConnection();
+            try{
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(8000);c.setReadTimeout(10000);c.setUseCaches(false);
+                int code=c.getResponseCode();
+                String location=c.getHeaderField("Location");
+                if(code==200)throw new IOException("东华入口未跳转到 HTTPS 登录页，未提交密码");
+                if(code<300 || code>=400 || location==null)
+                    throw new IOException("东华教务返回 HTTP "+code+"，请确认已连接校园网");
+                url=campusRedirect(url,location);
+                if("https".equals(url.getProtocol()))return url;
+            }finally{c.disconnect();}
+        }
+        throw new IOException("东华入口多次跳转，未提交密码");
+    }
+    private String request(URL url,String body,URL ref)throws IOException{
+        for(int hop=0;hop<6;hop++){
+            check(secureHome,url);
+            HttpURLConnection c=(HttpURLConnection)url.openConnection();
+            try{
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(10000);c.setReadTimeout(15000);c.setUseCaches(false);
+                URI uri=url.toURI();
+                for(Map.Entry<String,List<String>> header:cookies.get(uri,Collections.emptyMap()).entrySet())
+                    for(String value:header.getValue())c.addRequestProperty(header.getKey(),value);
+                if(ref!=null)c.setRequestProperty("Referer",ref.toString());
+                if(body!=null){
+                    c.setRequestMethod("POST");c.setDoOutput(true);
+                    c.setRequestProperty("Content-Type","application/x-www-form-urlencoded");
+                    if(url.getPath().endsWith("/cjcx_list"))c.setRequestProperty("X-Requested-With","XMLHttpRequest");
+                    byte[] bytes=body.getBytes(UTF_8);
+                    c.setFixedLengthStreamingMode(bytes.length);
+                    try(OutputStream out=c.getOutputStream()){out.write(bytes);}
+                }
+                int code=c.getResponseCode();
+                cookies.put(uri,c.getHeaderFields());
+                if(code>=300 && code<400 && c.getHeaderField("Location")!=null){
+                    url=new URL(url,c.getHeaderField("Location"));
+                    body=null;ref=null;continue;
+                }
+                if(code!=200)throw new IOException("教务系统返回 HTTP "+code);
+                page=url;
+                try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                    byte[] buf=new byte[8192];int n;
+                    while((n=in.read(buf))!=-1)out.write(buf,0,n);
+                    return out.toString("UTF-8");
+                }
+            }catch(URISyntaxException e){throw new IOException("学校跳转地址无效");}
+            finally{c.disconnect();}
+        }
+        throw new IOException("教务系统多次跳转，请稍后重试");
+    }
+    private static String enc(String value)throws IOException{return URLEncoder.encode(value,"UTF-8");}
+    public String login(String user,String password)throws IOException{
+        String html;
+        try{
+            secureHome=school==2?campusLogin():entry;
+            html=request(secureHome,null,null);
+        }
+        catch(javax.net.ssl.SSLException | ConnectException | SocketTimeoutException e){
+            throw new IOException(school==0?"无法连接华立教务，未提交密码":school==2?"无法连接东华教务，请检查校园网和安全连接。未提交密码":"无法安全连接韩师教务，未提交密码");
+        }
+        base=loginBase(secureHome,page,html);
+        String encoded=encode.apply(user.getBytes(UTF_8))+"%%%"+
+            encode.apply(password.getBytes(UTF_8));
+        String response=request(new URL(base+"/xk/LoginToXk"),
+            "loginMethod=LoginToXk&userAccount="+enc(user)+"&userPassword=&encoded="+enc(encoded),page);
+        if(response.contains("密码错误"))throw new IOException("校方提示账号或密码错误");
+        if(response.contains("userPassword") || response.contains("验证码"))
+            throw new IOException("校方未完成登录，可能需要额外验证");
+        return response;
+    }
+    public String fetchMainNew()throws IOException{
+        String main=request(new URL(base+"/framework/xsMainV_new.htmlx?t1=1"),null,page);
+        if(ScheduleParser.extractWeeks(main).isEmpty())throw new IOException("未识别到校方学期周次，保留原课表");
+        return main;
+    }
+    public String fetchKbHtml(String mode,String term,String date)throws IOException{
+        String html=request(new URL(base+"/framework/mainV_index_loadkb.htmlx?rq="+enc(date)
+            +"&sjmsValue="+enc(mode)+"&xnxqid="+enc(term)+"&xswk=false"),null,
+            new URL(base+"/framework/xsMainV_new.htmlx?t1=1"));
+        if(ScheduleParser.parseKbHtml(html).rows.isEmpty())throw new IOException("无法识别学校课表，保留原课表");
+        return html;
+    }
+    public String fetchScores(String term)throws IOException{
+        request(new URL(base+"/kscj/cjcx_frm"),null,page);
+        return request(new URL(base+"/kscj/cjcx_list"),"kksj="+enc(term)+"&kcxz=&kcmc=&xsfs=all",page);
+    }
+}
