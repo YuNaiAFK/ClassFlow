@@ -20,6 +20,7 @@ final class HualiWeb {
     private boolean failed;
     private String coursePart="",scorePart="",marker="";
     private boolean background;
+    private boolean preset(){return school==0&&!portal()&&!hanshan();}
     private boolean silent(){return background;}
     private boolean partial(){return !coursePart.isEmpty()||!scorePart.isEmpty();}
     private void finishTables(){data="ok:"+(coursePart.isEmpty()?"|":coursePart)+"|"+scorePart+marker;close();}
@@ -60,7 +61,10 @@ final class HualiWeb {
         }finally{UI.post(flow::close);}
         if(flow.failed&&flow.data==null)throw new IOException("网页加载失败");
         if(background&&flow.data==null)throw new IOException("请重新确认网页账号");
-        return new WebResult(flow.data,CampusClient.isWeb(school)?(task.equals("all")?"both":"weekly"):task);
+        WebResult result=new WebResult(flow.data,CampusClient.isWeb(school)?(task.equals("all")?"both":"weekly"):
+            flow.preset()&&task.equals("all")?"both":task);
+        if(flow.preset()&&task.equals("all")&&result.main.isEmpty())throw new IOException("未识别到有效课表");
+        return result;
     }
     static void destroy(Activity a){
         if(active!=null && active.dialog!=null && active.dialog.getOwnerActivity()==a)active.close();
@@ -120,12 +124,18 @@ final class HualiWeb {
         cancel.setOnClickListener(v->close());reload.setOnClickListener(v->web.loadUrl(home()));
         resume.setEnabled(false);resume.setOnClickListener(v->{
             if(partial()){finishTables();return;}
-            if(hanshan())web.loadUrl("https://jwgl.hstc.edu.cn/");else if(portal())web.evaluateJavascript("delete window.__classflowTried",r->read());else read();
+            if(hanshan())web.loadUrl("https://jwgl.hstc.edu.cn/");else if(portal()||preset())web.evaluateJavascript("delete window.__classflowTried",r->read());else read();
         });
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);s.setUseWideViewPort(true);s.setLoadWithOverviewMode(true);
+        boolean huali="www.hltz.net".equals(Uri.parse(home()).getHost());
+        if(huali){
+            int width=a.getResources().getDisplayMetrics().widthPixels-ui.dp(24);
+            web.setInitialScale(Math.max(20,Math.round(100f*width/1440)));
+            s.setSupportZoom(true);
+        }
         s.setBuiltInZoomControls(true);s.setDisplayZoomControls(false);
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
@@ -135,9 +145,13 @@ final class HualiWeb {
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
                 generation++;resume.setEnabled(false);
                 if(!trusted(url)){v.stopLoading();info.setText("已阻止跳转至校外站点");return;}
-                info.setText(partial()?"请打开另一项，或保存已读取的数据":tableHome!=null?"请登录乘方并打开学期课表或成绩查询":CampusClient.isWeb(school)&&!task.equals("all")?"确认登录后仅刷新选中周，不更新成绩。":site!=null?"请在校方网站登录后打开课表和成绩页":portal()?CampusClient.WEBVPN_HINT:hanshan()?"可用微信或智慧韩园 App 扫码，也可选账号或短信登录。验证后可尝试打开教务系统。":"请用同一账号完成校方登录和验证码，再点下方继续按钮。");
+                info.setText(partial()?"请打开另一项，或保存已读取的数据":tableHome!=null?"请登录乘方并打开学期课表或成绩查询":CampusClient.isWeb(school)&&!task.equals("all")?"确认登录后仅刷新选中周，不更新成绩。":site!=null?"请在校方网站登录后打开课表和成绩页":portal()?CampusClient.WEBVPN_HINT:hanshan()?"可用微信或智慧韩园 App 扫码，也可选账号或短信登录。验证后可尝试打开教务系统。":"请用同一账号完成校方登录，验证后将自动同步。");
             }
-            @Override public void onPageFinished(WebView v,String url){resume.setEnabled(trusted(url));if(portal()&&trusted(url))scan(generation);}
+            @Override public void onPageFinished(WebView v,String url){
+                resume.setEnabled(trusted(url));
+                if(huali&&trusted(url))v.evaluateJavascript("(function(){let m=document.querySelector('meta[name=viewport]')||document.head.appendChild(document.createElement('meta'));m.name='viewport';m.content='width=1440,user-scalable=yes,maximum-scale=5';})()",null);
+                if((portal()||preset())&&trusted(url))scan(generation);
+            }
             @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse response){
                 if(site!=null&&r.isForMainFrame()&&response.getStatusCode()>=400){
                     failed=true;info.setText("教务网页访问失败，请确认网址或重载。");
@@ -158,18 +172,24 @@ final class HualiWeb {
     }
     private void read(){
         if(done || !trusted(web.getUrl()))return;
-        resume.setEnabled(false);if(!portal())info.setText("正在读取教务数据…");
+        resume.setEnabled(false);if(!portal()&&!preset())info.setText("正在读取教务数据…");
         int ticket=++generation;
         web.evaluateJavascript(script+"('"+task+"',"+school+","+(tableHome!=null)+","+(site==null?"null":org.json.JSONObject.quote(CampusClient.origin(site)))+")",r->{
             if(done||ticket!=generation)return;
-            if(portal()&&!"true".equals(r)){resume.setEnabled(true);scan(ticket);return;}
+            if((portal()||preset())&&!"true".equals(r)){resume.setEnabled(true);scan(ticket);return;}
+            if(preset()||site!=null&&"www.hltz.net".equals(Uri.parse(site).getHost()))
+                info.setText(task.equals("all")?"正在同步课表和全部学期成绩…":"正在读取教务数据…");
             poll(ticket,0);
         });
     }
     private void poll(int ticket,int n){
         if(done || generation!=ticket)return;
-        web.evaluateJavascript("window.__classflowResult && window.__classflowResult.value",r->{
+        web.evaluateJavascript("(()=>{const x=window.__classflowResult;return x&&x.value==='wait'&&x.stage==='terms'?'terms:'+x.count:x&&x.value})()",r->{
             if(done || ticket!=generation)return;
+            if(r!=null&&r.matches("\"terms:[0-9]+/[0-9]+\"")&&n<900){
+                info.setText("正在同步全部学期成绩 "+r.substring(7,r.length()-1));
+                UI.postDelayed(()->poll(ticket,n+1),300);return;
+            }
             if("\"wait\"".equals(r) && n<(portal()?240:120)){UI.postDelayed(()->poll(ticket,n+1),300);return;}
             if("\"identity\"".equals(r)){
                 coursePart=scorePart=marker="";

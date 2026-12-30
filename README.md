@@ -4,8 +4,8 @@
 
 | 平台 | 下載正式版 | 安裝方式 |
 | --- | --- | --- |
-| Android 7.0 以上 | [v4.2.20 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.20/ClassFlow-4.2.20.apk) | 開啟 APK，依系統提示安裝。 |
-| Windows x64 | [v1.1.11 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.11/ClassFlow-Windows-1.1.11-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
+| Android 7.0 以上 | [v4.2.21 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.21/ClassFlow-4.2.21.apk) | 開啟 APK，依系統提示安裝。 |
+| Windows x64 | [v1.1.12 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.12/ClassFlow-Windows-1.1.12-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
 
 [介面預覽](#介面預覽) · [支援學校](#支援學校) · [第一次使用](#第一次使用) · [常見問題](#常見問題) · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues) · [開發與建置](#開發與建置)
 
@@ -86,7 +86,7 @@ Android 4.2.14、Windows 1.1.6 起，程式會依登入頁標示、網址和表�
 
 ### 華立要求驗證碼，怎麼繼續？
 
-手動同步課表或查詢成績，使用相同的教務帳號在內建視窗完成驗證，再點選「继续同步」或「继续查询」。取消時會保留原有資料。Windows 必須有 Microsoft Edge WebView2 執行階段。
+使用相同的教務帳號在內建視窗完成驗證。Android 4.2.21、Windows 1.1.12 起，整學期同步會接著讀取各學期已公布的成績。若網頁未提供可供核對的學號，請確認是同一帳號再儲存。若未自動同步，可點選「继续同步」或「继续查询」。取消時會保留原有資料。Windows 必須有 Microsoft Edge WebView2 執行階段。
 
 ### 同步失敗，還能查看舊資料嗎？
 

@@ -333,6 +333,10 @@
     .line 1104
     :cond_3
     :try_start_2
+    iget-object v1, p0, Lcom/hltz/classreminder/MainActivity$6;->this$0:Lcom/hltz/classreminder/MainActivity;
+    iget-object v2, p0, Lcom/hltz/classreminder/MainActivity$6;->val$acc:Ljava/lang/String;
+    invoke-virtual {v0, v1, p0, v2}, Lcom/hltz/classreminder/SchoolClient;->syncHualiGrades(Lcom/hltz/classreminder/MainActivity;Ljava/lang/Object;Ljava/lang/String;)V
+
     invoke-interface {v4}, Ljava/util/List;->isEmpty()Z
 
     move-result v0

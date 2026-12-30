@@ -1,5 +1,5 @@
 // WebVPN: observe same-origin academic pages after user authentication.
- // Huali: only run after the user clicks Continue.
+// Huali: read the authenticated timetable before opening the grades module.
 // Use the browser's own session, never pass cookies or form values to native code.
 (function(task, school, tableLogin, site) {
     // Chengfang: use rendered academic tables, not guessed API paths.
@@ -126,6 +126,8 @@
         return {schedule,grades,missingDate:lessons.length&&!start};
     }
 
+    const huali=location.origin==="https://www.hltz.net" && location.pathname.startsWith("/hlzy_jsxsd/");
+    const preset=huali&&school===0&&!tableLogin;
     const custom=school===5;
     const vpn = custom || school===3 || school===4;
     const direct=tableLogin||school===1||school===2;
@@ -133,6 +135,14 @@
     if (custom ? location.protocol!=="https:" || location.origin!==site : direct ? location.protocol!=="https:" || !(school===0?location.hostname==="www.hltz.net":school===1?location.hostname.endsWith(".hstc.edu.cn"):
             ["jwc.gzdhxy.com","10.10.0.122"].includes(location.hostname)) : vpn ? location.protocol!=="https:" || !location.hostname.endsWith(suffix) :
               location.origin !== "https://www.hltz.net") return false;
+    if(school===0&&!tableLogin&&!huali)return false;
+    if(preset){
+        const password=document.querySelector("input[type=password]:not([disabled]),form[action*='LoginToXk']");
+        if((password&&password.getClientRects().length)||
+           !/\/framework\/xsMainV(?:_new)?\.htmlx/i.test(location.pathname))return false;
+        if(window.__classflowTried===task)return false;
+        window.__classflowTried=task;
+    }
     const weekly=vpn&&/^\d{4}-\d{2}-\d{2}$/.test(task);
     // Only explicit labels in displayed academic text; never credentials or form values.
     const owners=new Set();
@@ -169,7 +179,7 @@
         }
         docs.forEach(identify);
         if(owners.size>1){window.__classflowResult={value:"identity"};return true;}
-        const detected=readTables(docs);
+        const detected=huali&&!direct?null:readTables(docs);
         if(detected){
             window.__classflowTablePortal=true;
             const links=[];
@@ -263,8 +273,56 @@
         }
         return text;
     }
+    // Huali defaults to the current term even when it has no published marks.
+    // Use the school's term selector and keep one complete, normalized result.
+    async function hualiGrades(){
+        const parse=html=>new DOMParser().parseFromString(html,"text/html");
+        const form=parse(await load("kscj/cjcx_frm"));
+        const terms=[...new Set(Array.from(form.querySelectorAll("select[name=kksj] option,select#kksj option"),o=>o.value.trim())
+            .filter(t=>/^20\d\d-20\d\d-[123]$/.test(t)))];
+        const rows=[];
+        const progress=window.__classflowResult;
+        const query=async term=>{
+            const doc=parse(await load("kscj/cjcx_list","kksj="+encodeURIComponent(term)+"&kcxz=&kcmc=&xsfs=all"));
+            const table=Array.from(doc.querySelectorAll("table")).find(t=>!t.querySelector("table")&&
+                /课程名称|课程名/.test(t.textContent.replace(/\s/g,""))&&t.textContent.includes("学分"));
+            if(!table){
+                if(/暂无数据|没有数据|未查询到|没有符合/.test(doc.body.textContent))return;
+                throw Error();
+            }
+            let header;
+            for(const row of table.rows){
+                const cells=Array.from(row.cells,c=>c.textContent.replace(/\s+/g," ").trim());
+                if(cells.some(c=>/^(课程名称|课程名)$/.test(c.replace(/\s/g,"")))){
+                    header=cells.map(c=>c.replace(/\s/g,""));continue;
+                }
+                if(!header||cells.length<3)continue;
+                const field=(...keys)=>{for(const key of keys){const v=cells[header.indexOf(key)];if(v)return v;}return "";};
+                const name=field("课程名称","课程名"),score=field("成绩","总评成绩","最终成绩"),semester=field("开课学期","学期","学年学期")||term;
+                if(!name||!score||/^[-—]+$/.test(score))continue;
+                if(term&&semester!==term)throw Error();
+                rows.push([name,field("课程性质","课程属性"),field("学分"),score,field("考试性质","考核方式"),semester,field("绩点","课程绩点")]);
+            }
+        };
+        // A blank term is the official all-terms filter. Fall back to explicit
+        // terms only when the server returns the default term or no rows.
+        try{await query("");}catch(err){if(!terms.length)throw err;}
+        if(terms.length&&new Set(rows.map(row=>row[5])).size<2){
+            rows.length=0;
+            for(let i=0;i<terms.length;i++){
+                progress.stage="terms";
+                progress.count=(i+1)+"/"+terms.length;
+                await query(terms[i]);
+            }
+        }
+        if(!rows.length)throw Error();
+        const escape=v=>v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+        return encodeURIComponent("<table id='dataList'>"+[["课程名称","课程性质","学分","成绩","考试类型","学期","绩点"],...rows]
+            .map(row=>"<tr><td>"+row.map(escape).join("</td><td>")+"</td></tr>").join("")+"</table>");
+    }
     async function run(task) {
         if (task === "grades") {
+            if(huali)return "ok:|"+await hualiGrades();
             await load("kscj/cjcx_frm");
             const html = await load("kscj/cjcx_list","kksj=&kcxz=&kcmc=&xsfs=all");
             const tables = html.match(/<table\b[^>]*>[\s\S]*?<\/table>/gi) || [];
@@ -296,10 +354,11 @@
             try{schedule=await run("all");}catch(_){}
             try{grades=(await run("grades")).slice(4);}catch(_){}
         }
-        if(!grades&&gradeTable)grades=encodeURIComponent(gradeTable.outerHTML);
+        if(!grades&&!huali&&gradeTable)grades=encodeURIComponent(gradeTable.outerHTML);
         if(!schedule&&!grades)throw Error();
+        if(huali&&vpn&&!grades)return "cf:"+schedule+"|";
         return (schedule||"ok:|")+"|"+grades;
     }
-    (vpn?combined():run(task)).then(value=>state.value=tagged(value),()=>state.value="retry");
+    (vpn||(preset&&task==="all")?combined():run(task)).then(value=>state.value=tagged(value),()=>state.value="retry");
     return true;
 })

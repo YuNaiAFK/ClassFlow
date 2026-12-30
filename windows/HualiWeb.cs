@@ -28,7 +28,7 @@ sealed class HualiWeb : Form {
     bool Portal {get{return Tables||school!=0;}}
     Uri site;
     bool pageError;
-    string Guide {get{return site!=null?"请在校方网站自行登录，打开学期课表和成绩查询页。":VpnGuide;}}
+    string Guide {get{return site!=null&&site.Host=="www.hltz.net"?"请登录华立教务，验证后将自动同步课表和全部学期成绩。":site!=null?"请在校方网站自行登录，打开学期课表和成绩查询页。":VpnGuide;}}
     const string VpnGuide="① 登录 WebVPN   →   ② 登录教务系统   →   自动同步课表和成绩。若未跳转，请点开教务入口。";
     readonly Timer scan=new Timer{Interval=1500};
     const string Home="https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx";
@@ -52,9 +52,9 @@ sealed class HualiWeb : Form {
             request=args.Length==3?args[2]:task;
             if(args[0]=="3"||args[0]=="4"||args[0]=="5")school=int.Parse(args[0]);
             else{route=args[0];school=route=="hstc"?1:route=="hltz"?0:2;}
-            scan.Tick+=(s,e)=>{if(resume.Enabled)Continue(null,e);};
-            FormClosed+=(s,e)=>scan.Dispose();
         }
+        scan.Tick+=(s,e)=>{if(resume.Enabled)Continue(null,e);};
+        FormClosed+=(s,e)=>scan.Dispose();
         this.task=task;
         if(school==5&&task!="logout"){
             if(!Uri.TryCreate(Console.ReadLine(),UriKind.Absolute,out site)||site.Scheme!="https"||
@@ -103,6 +103,7 @@ sealed class HualiWeb : Form {
             core.NavigationCompleted+=(s,e)=>{
                 resume.Enabled=e.IsSuccess && Trusted(core.Source);
                 pageError=!resume.Enabled||e.HttpStatusCode>=400;
+                if(!Portal&&!Hanshan&&resume.Enabled){hint.Text="请完成华立教务登录，验证后将自动同步。";scan.Start();return;}
                 if(Portal&&resume.Enabled){hint.Text=task=="week"?"确认登录后仅刷新选中周，不更新成绩。":Partial?"请打开另一项或保存已读取项":Tables?"请登录并打开学期课表或成绩查询":Guide;scan.Start();return;}
                 hint.Text=resume.Enabled?Hanshan?"请用微信或智慧韩园 App 扫码。认证后可尝试打开教务系统，不会自动同步。":"请确认已用同一账号完成校方登录和验证码，再点击继续。":"页面加载失败，请检查网络后重新加载。";
             };
@@ -118,17 +119,21 @@ sealed class HualiWeb : Form {
         if(sender!=null&&Partial){FinishTables();return;}
         string message=Partial?hint.Text:Tables?"请打开学期课表或成绩查询":Guide;
         int serial=generation;
-        resume.Enabled=false;if(!Portal)hint.Text="正在读取教务数据…";
+        resume.Enabled=false;
         try{
             string js;
             using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("HualiWeb.js")))js=reader.ReadToEnd();
             if(!Trusted(web.CoreWebView2.Source))return;
-            if(Portal&&sender!=null)await web.ExecuteScriptAsync("delete window.__classflowTried");
+            if(sender!=null)await web.ExecuteScriptAsync("delete window.__classflowTried");
             if(await web.ExecuteScriptAsync(js+"('"+(request??task)+"',"+school+","+(Tables?"true":"false")+","+(site==null?"null":"'"+site.GetLeftPart(UriPartial.Authority)+"'")+")")!="true")return;
-            for(int i=0;i<(Portal?240:120);i++){
+            if(!Portal)hint.Text="正在读取教务数据…";
+            for(int i=0;i<900;i++){
                 await Task.Delay(300);
                 if(IsDisposed||serial!=generation)return;
-                var result=await web.ExecuteScriptAsync("window.__classflowResult && window.__classflowResult.value");
+                var result=await web.ExecuteScriptAsync("(()=>{const x=window.__classflowResult;return x&&x.value==='wait'&&x.stage==='terms'?'terms:'+x.count:x&&x.value})()");
+                if(System.Text.RegularExpressions.Regex.IsMatch(result,"^\"terms:[0-9]+/[0-9]+\"$")){
+                    hint.Text="正在同步全部学期成绩 "+result.Substring(7,result.Length-8);continue;
+                }
                 if(result=="\"wait\"")continue;
                 if(result=="\"identity\""){
                     coursePart=scorePart=marker="";
@@ -160,7 +165,7 @@ sealed class HualiWeb : Form {
         }catch(Exception){if(IsDisposed)return;}
         finally{
             if(!IsDisposed && serial==generation){
-                resume.Enabled=true;hint.Text=Portal?message:"未读到数据，请确认已登录并完成验证，再点继续。";
+                resume.Enabled=true;hint.Text=Portal?message:"请完成华立教务登录，验证后自动同步。若未同步，请点击继续。";
             }
         }
     }

@@ -14,7 +14,9 @@ final class DesktopWeb {
     static Process hanshan()throws IOException{return start("hstc");}
     static WebResult login(boolean grades)throws IOException{
         String task=grades?"grades":"all";
-        return receive(start(task),task);
+        WebResult result=receive(start(task),grades?task:"both");
+        if(!grades&&result.main.isEmpty())throw new IOException("未识别到有效课表");
+        return result;
     }
     static WebResult tables(int school,String url,boolean grades)throws IOException{
         String task=grades?"grades":"all";

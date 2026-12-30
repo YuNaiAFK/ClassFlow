@@ -43,7 +43,7 @@ try{
     $ico.Write([int]22)
     $ico.Write($png)
 }finally{$ico.Dispose()}
-$version='1.1.11'
+$version='1.1.12'
 jpackage --icon "$b/icon.ico" --type app-image --dest "$b/out" --name 课表通 --app-version $version --input "$b/input" --main-jar ClassFlow.jar --main-class com.hltz.classreminder.DesktopApp --add-modules java.desktop,java.logging,jdk.crypto.ec,jdk.charsets,jdk.unsupported,java.net.http --java-options "-Dfile.encoding=UTF-8"
 $dest="$b/out/课表通"
 Copy-Item 使用说明.txt $dest

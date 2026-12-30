@@ -58,6 +58,22 @@ public final class SchoolClient extends CampusClient {
         }
         return html;
     }
+    // Called only by full account sync, never by the weekly refresh worker.
+    public void syncHualiGrades(MainActivity host,Object job,String account){
+        if(original==null||tableHome!=null||!AccountPanel.current(job))return;
+        try{
+            java.util.List<Score> rows=verified!=null?verified.grades:ScoreParser.parse(original.fetchScores(""));
+            if(!ScoreSnapshot.usable(rows))throw new IOException("未读取到完整课表和成绩");
+            String snapshot=new ScoreSnapshot(System.currentTimeMillis(),rows).encode(account);
+            host.runOnUiThread(()->{
+                android.content.SharedPreferences prefs=Schools.prefs(host);
+                if(AccountPanel.current(job)&&account.equals(Schools.owner(prefs)))
+                    prefs.edit().putString("grades.v1",snapshot).apply();
+            });
+        }catch(Exception e){
+            if(AccountPanel.current(job))UpdateCheck.failure(host,Feedback.Operation.GRADES,e);
+        }
+    }
     @Override public String fetchScores(String term)throws IOException{
         if(tableHome!=null)return HualiWeb.login("grades",school,tableHome).html;
         if(verification)return HualiWeb.login("grades").html;

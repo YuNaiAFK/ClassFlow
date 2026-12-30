@@ -18,7 +18,45 @@ async function check(school,task,tables,calendar="第一周：2026-09-07"){
     await new Promise(done=>setImmediate(done));
     return window.__classflowResult.value;
 }
+async function huali(school,aggregate){
+    const location=new URL("https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx");
+    const window={},calls=[];
+    const document={URL:location.href,body:{innerText:""},querySelector:()=>null,querySelectorAll:()=>[]};
+    const terms=["2026-2027-1","2025-2026-2","2025-2026-1"];
+    class DOMParser{
+        parseFromString(raw){
+            if(raw==="form")return {querySelectorAll:()=>terms.map(value=>({value}))};
+            const rows=[["开课学期","课程名称","成绩","学分","绩点"]];
+            for(const term of JSON.parse(raw))if(term!==terms[0])rows.push([term,"测试课","90","2","4"]);
+            const grade={rows:rows.map(r=>({cells:r.map(textContent=>({textContent}))})),textContent:rows.join(),querySelector:()=>null};
+            return {querySelectorAll:()=>[grade]};
+        }
+    }
+    const fetch=async(path,opts)=>{
+        const url=new URL(path,location);
+        assert.equal(url.origin,location.origin);
+        assert.equal(opts.credentials,"same-origin");
+        let text;
+        if(path.includes("xsMainV_new"))text='<option value="2026-09-07">第1周</option>2026-2027-1 data-value="0123456789abcdef0123456789abcdef"';
+        else if(path.includes("loadkb"))text='<tr><td>1~2节</td><td><div class="item-box">测试课</div></td></tr>';
+        else if(path.endsWith("cjcx_frm"))text="form";
+        else{
+            assert(path.endsWith("cjcx_list"));
+            const term=new URLSearchParams(opts.body).get("kksj");calls.push(term);
+            text=JSON.stringify(term?[term]:aggregate?terms:[]);
+        }
+        return {url:url.href,ok:true,text:async()=>text};
+    };
+    const run=vm.runInNewContext(source,{location,document,URL,window,fetch,DOMParser});
+    assert(run("all",school,false,location.origin));
+    await new Promise(done=>setImmediate(done));
+    const result=decodeURIComponent(window.__classflowResult.value);
+    assert.match(result,/^ok:.*item-box.*dataList/);
+    for(const term of terms.slice(1))assert(result.includes(term));
+    assert.deepEqual(calls,aggregate?[""]:["",...terms]);
+}
 (async()=>{
+    for(const id of [0,5])for(const aggregate of [true,false])await huali(id,aggregate);
     for(const id of [0,1,2,3,4,5]){
         for(const t of [list,grid]){
             const out=await check(id,"all",[t,scores]);

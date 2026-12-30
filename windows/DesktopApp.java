@@ -363,7 +363,7 @@ public class DesktopApp extends JFrame {
         report(null);
     }
     void report(Feedback.Log log){
-        String version="Windows 1.1.11";
+        String version="Windows 1.1.12";
         String link=log==null?Feedback.link(version):log.link(version);
         String notice=log==null?Feedback.NOTICE:log.preview(version)+Feedback.HELP;
         String[] choices={"写邮件",log==null?"复制邮箱":"复制日志","取消"};
@@ -498,7 +498,7 @@ public class DesktopApp extends JFrame {
         report.add(button("问题反馈",true,this::feedback),"East");
         JPanel middle=panel(new BorderLayout());middle.add(report,"North");page.add(middle);
         JPanel notes=panel(new GridLayout(0,1,5,8));pad(notes,20,0);
-        notes.add(text("课表通   /   Windows  1.1.11",16,ink));
+        notes.add(text("课表通   /   Windows  1.1.12",16,ink));
         notes.add(text("勾选记住登录后，密码由当前 Windows 用户加密保存。退出登录可清除。",14,muted));
         notes.add(text("最小化后仍可提醒，关闭窗口即退出。所有学校均支持上课提醒和降雨提醒。",14,muted));
         page.add(notes,"South");
@@ -623,7 +623,7 @@ public class DesktopApp extends JFrame {
                     Arrays.fill(secret,'\0');
                     if(auto)throw new IOException("需要验证码，请手动刷新");
                     encrypted=stored;
-                    SwingUtilities.invokeLater(()->{status="请在内置华立教务窗口完成登录，再点击继续。";draw();});
+                    SwingUtilities.invokeLater(()->{status="请在华立教务窗口完成登录，验证后将自动同步。";draw();});
                     web=DesktopWeb.login(grades);
                 }finally{Arrays.fill(secret,'\0');}
                 operation=grades?Feedback.Operation.GRADES:partial?Feedback.Operation.WEEK:Feedback.Operation.SEMESTER;
@@ -642,6 +642,17 @@ public class DesktopApp extends JFrame {
                     page=ScheduleParser.parseKbHtml(raw);
                     courses=page.courses;
                     if(courses.isEmpty()&&(!partial||(web!=null&&!vpn)||page.rows.isEmpty()||raw.contains("item-box")))throw new IOException("未识别到课表");
+                    if(index==0&&!partial&&!"classflow:table".equals(mode)){
+                        try{
+                            List<Score> marks=web!=null?web.grades:ScoreParser.parse(client.fetchScores(""));
+                            if(marks.stream().noneMatch(s->!s.name.isBlank()&&!s.score.isBlank()&&!s.score.matches("[-—]+")))
+                                throw new IOException("未读取到完整课表和成绩");
+                            scores=marks;
+                        }catch(IOException failure){
+                            Feedback.record(Feedback.Operation.GRADES,failure);
+                            combinedStatus="课表已同步，成绩读取失败，可在问题反馈发送匿名日志。";
+                        }
+                    }
                     if(partial&&web!=null)courses=courses.stream().filter(c->ScheduleParser.weekIncluded(c.weeks,target)).toList();
                 }
                 return null;
@@ -683,6 +694,8 @@ public class DesktopApp extends JFrame {
                     db.saveOrRestore(before);
                     if(different){Feedback.clear();services.sent.clear();}
                     status=vpn&&!partial?combinedStatus:title+"成功"+(keep&&encrypted.isEmpty()?"。网页登录不保存密码。":"");
+                    if(!vpn&&index==0&&!partial&&!grades)
+                        status=combinedStatus!=null?combinedStatus:scores!=null?"课表和成绩已更新":status;
                     if(vpn&&!partial&&result.incomplete()){
                         Feedback.record(Feedback.Operation.WEB,new IOException("未读取到完整课表和成绩"));
                         status+="。可在问题反馈发送匿名日志给开发者。";
