@@ -11,9 +11,18 @@
 
 ## 介面預覽
 
-### Windows · 淺色模式
+<table>
+  <tr>
+    <th width="24%">Android · 深色模式</th>
+    <th width="76%">Windows · 淺色模式</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/android-demo.png"><img src="docs/screenshots/android-demo.png" width="100%" alt="Android 深色模式模擬畫面，顯示第四週的課程、教室與上課時間"></a></td>
+    <td><a href="docs/screenshots/windows.png"><img src="docs/screenshots/windows.png" width="100%" alt="Windows 淺色模式課表，顯示星期篩選與手動新增的課程"></a></td>
+  </tr>
+</table>
 
-[![Windows 版每週課表，使用範例課程展示星期篩選與上課節次](docs/screenshots/windows.png)](docs/screenshots/windows.png)
+兩個平台皆使用虛構課表。Android 為依照介面配置繪製的模擬畫面，Windows 為程式截圖。點選圖片可放大查看。
 
 ## 支援學校
 
