@@ -161,14 +161,6 @@ public final class Shell {
     int fontSp;
     int scaled(int base){return Math.max(9,Math.round(base*fontSp/14f));}
 
-    public static boolean restoreWeekdays(Activity a,boolean[] days){
-        boolean weekdays=appearance(a).getBoolean("weekdaysOnly",false);
-        if(weekdays)days[5]=days[6]=false;
-        return weekdays;
-    }
-    public static void saveWeekdays(Activity a,boolean enabled){
-        appearance(a).edit().putBoolean("weekdaysOnly",enabled).apply();
-    }
     View daySelector(LinearLayout groups){
         LinearLayout strip=new LinearLayout(a);
         int[][] states={{-android.R.attr.state_enabled},{android.R.attr.state_checked},{}};
@@ -319,13 +311,10 @@ public final class Shell {
         LinearLayout old=(LinearLayout)header.getChildAt(0);
         View scores=old.getChildAt(1);
         View weather=body.getChildAt(1), terms=body.getChildAt(2), tip=body.getChildAt(3);
-        View grid=body.getChildAt(7), notes=body.getChildAt(9);
-        LinearLayout settings=(LinearLayout)body.getChildAt(8);
+        View grid=body.getChildAt(6), notes=body.getChildAt(8);
+        LinearLayout settings=(LinearLayout)body.getChildAt(7);
         Switch weekend=(Switch)body.getChildAt(4);
         View days=daySelector((LinearLayout)body.getChildAt(5));
-        LinearLayout options=(LinearLayout)body.getChildAt(6);
-        Switch weekdays=(Switch)options.getChildAt(0);
-        options.removeView(weekdays);
         body.removeAllViews();
         LinearLayout bar=new LinearLayout(a), nav=new LinearLayout(a);
         bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(20),0,dp(8),0);
@@ -349,9 +338,6 @@ public final class Shell {
         styleSwitch(weekend);
         weekend.setText("周末自动切换到下一周课表");
         settings.addView(weekend,3,new LayoutParams(-1,-2));
-        styleSwitch(weekdays);
-        weekdays.setText("仅显示周一至周五");
-        settings.addView(weekdays,4,new LayoutParams(-1,-2));
         settings.setBackground(shape(bg,0));settings.setPadding(dp(6),0,dp(6),dp(16));
         type((TextView)notes,13,dark?0xffc9c5d0:0xff565360);notes.setPadding(0,dp(12),0,0);type((TextView)tip,14,primary);
         ((TextView)notes).setText("点按课程可查看详情。为保证提醒准时送达，请允许自启动并将电池策略设为「不限制」。");
@@ -371,5 +357,6 @@ public final class Shell {
         return root;
     }
 }
+
 
 

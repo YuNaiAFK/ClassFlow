@@ -20,7 +20,6 @@
 
 .field private darkMode:Z
 
-.field private final dayBoxes:[Landroid/widget/CheckBox;
 
 .field private dayVisible:[Z
 
@@ -54,7 +53,6 @@
 
 .field private weatherEnabled:Z
 
-.field private weekOnly:Z
 
 .field private weekendAuto:Z
 
@@ -157,9 +155,6 @@
     .line 64
     const/4 v1, 0x7
 
-    new-array v2, v1, [Landroid/widget/CheckBox;
-
-    iput-object v2, p0, Lcom/hltz/classreminder/MainActivity;->dayBoxes:[Landroid/widget/CheckBox;
 
     .line 65
     new-array v1, v1, [Z
@@ -168,8 +163,6 @@
 
     iput-object v1, p0, Lcom/hltz/classreminder/MainActivity;->dayVisible:[Z
 
-    .line 66
-    iput-boolean v0, p0, Lcom/hltz/classreminder/MainActivity;->weekOnly:Z
 
     .line 67
     iput-boolean v0, p0, Lcom/hltz/classreminder/MainActivity;->weekendAuto:Z
@@ -679,10 +672,6 @@
 
     .line 136
     move-object/from16 v0, p0
-    iget-object v1, v0, Lcom/hltz/classreminder/MainActivity;->dayVisible:[Z
-    invoke-static {v0, v1}, Lcom/hltz/classreminder/Shell;->restoreWeekdays(Landroid/app/Activity;[Z)Z
-    move-result v1
-    iput-boolean v1, v0, Lcom/hltz/classreminder/MainActivity;->weekOnly:Z
 
     new-instance v1, Landroid/widget/ScrollView;
 
@@ -2047,11 +2036,6 @@
 
     invoke-virtual {v15, v7}, Landroid/widget/CheckBox;->setOnCheckedChangeListener(Landroid/widget/CompoundButton$OnCheckedChangeListener;)V
 
-    .line 391
-    iget-object v7, v0, Lcom/hltz/classreminder/MainActivity;->dayBoxes:[Landroid/widget/CheckBox;
-
-    aput-object v15, v7, v14
-
     .line 392
     invoke-virtual {v6, v15}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
@@ -2076,132 +2060,6 @@
     .line 396
     :cond_4
     invoke-virtual {v2, v3}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-
-    .line 399
-    new-instance v3, Landroid/widget/LinearLayout;
-
-    invoke-direct {v3, v0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
-
-    .line 400
-    invoke-virtual {v3, v10}, Landroid/widget/LinearLayout;->setOrientation(I)V
-
-    .line 401
-    const/16 v4, 0x10
-
-    invoke-virtual {v3, v4}, Landroid/widget/LinearLayout;->setGravity(I)V
-
-    .line 402
-    new-instance v4, Landroid/widget/LinearLayout$LayoutParams;
-
-    const/4 v6, -0x1
-
-    const/4 v7, -0x2
-
-    invoke-direct {v4, v6, v7}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
-
-    .line 403
-    invoke-virtual {v2, v3, v4}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
-
-    .line 405
-    new-instance v4, Landroid/widget/Switch;
-
-    invoke-direct {v4, v0}, Landroid/widget/Switch;-><init>(Landroid/content/Context;)V
-
-    .line 406
-    const-string v6, "\u5468\u4e00\u81f3\u5468\u4e94"
-
-    invoke-virtual {v4, v6}, Landroid/widget/Switch;->setText(Ljava/lang/CharSequence;)V
-
-    .line 407
-    const/high16 v6, 0x41300000    # 11.0f
-
-    invoke-virtual {v4, v6}, Landroid/widget/Switch;->setTextSize(F)V
-
-    .line 408
-    invoke-direct {v0, v8, v11}, Lcom/hltz/classreminder/MainActivity;->c(Ljava/lang/String;Ljava/lang/String;)I
-
-    move-result v6
-
-    invoke-virtual {v4, v6}, Landroid/widget/Switch;->setTextColor(I)V
-
-    .line 409
-    iget-boolean v6, v0, Lcom/hltz/classreminder/MainActivity;->weekOnly:Z
-
-    invoke-virtual {v4, v6}, Landroid/widget/Switch;->setChecked(Z)V
-
-    .line 410
-    invoke-virtual {v3, v4}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-
-    .line 412
-    new-instance v6, Landroid/widget/TextView;
-
-    invoke-direct {v6, v0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
-
-    .line 413
-    const-string v7, "\u9ed8\u8ba4\u5173\u95ed\uff0c\u5f00\u542f\u65f6\u5c55\u5f00"
-
-    invoke-virtual {v6, v7}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-
-    .line 414
-    invoke-virtual {v6, v5}, Landroid/widget/TextView;->setTextSize(F)V
-
-    .line 415
-    invoke-direct {v0, v9, v12}, Lcom/hltz/classreminder/MainActivity;->c(Ljava/lang/String;Ljava/lang/String;)I
-
-    move-result v7
-
-    invoke-virtual {v6, v7}, Landroid/widget/TextView;->setTextColor(I)V
-
-    .line 416
-    new-instance v7, Landroid/widget/LinearLayout$LayoutParams;
-
-    const/4 v8, -0x2
-
-    invoke-direct {v7, v8, v8}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
-
-    .line 417
-    const/4 v8, 0x6
-
-    invoke-direct {v0, v8}, Lcom/hltz/classreminder/MainActivity;->dp(I)I
-
-    move-result v11
-
-    iput v11, v7, Landroid/widget/LinearLayout$LayoutParams;->leftMargin:I
-
-    .line 418
-    invoke-virtual {v3, v6, v7}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
-
-    .line 420
-    new-instance v3, Lcom/hltz/classreminder/MainActivity$$ExternalSyntheticLambda3;
-
-    invoke-direct {v3, v0}, Lcom/hltz/classreminder/MainActivity$$ExternalSyntheticLambda3;-><init>(Lcom/hltz/classreminder/MainActivity;)V
-
-    invoke-virtual {v4, v3}, Landroid/widget/Switch;->setOnCheckedChangeListener(Landroid/widget/CompoundButton$OnCheckedChangeListener;)V
-
-    .line 431
-    iget-boolean v3, v0, Lcom/hltz/classreminder/MainActivity;->weekOnly:Z
-
-    const/4 v4, 0x5
-
-    if-eqz v3, :cond_5
-
-    .line 432
-    move v3, v4
-
-    :goto_4
-    const/4 v6, 0x7
-
-    if-ge v3, v6, :cond_5
-
-    iget-object v6, v0, Lcom/hltz/classreminder/MainActivity;->dayBoxes:[Landroid/widget/CheckBox;
-
-    aget-object v6, v6, v3
-
-    invoke-virtual {v6, v10}, Landroid/widget/CheckBox;->setEnabled(Z)V
-
-    add-int/lit8 v3, v3, 0x1
-
-    goto :goto_4
 
     .line 435
     :cond_5
@@ -5685,86 +5543,7 @@
 
 
 
-.method synthetic lambda$buildUi$10$com-hltz-classreminder-MainActivity(Landroid/widget/CompoundButton;Z)V
-    .locals 5
 
-    .line 421
-    iput-boolean p2, p0, Lcom/hltz/classreminder/MainActivity;->weekOnly:Z
-    invoke-static {p0, p2}, Lcom/hltz/classreminder/Shell;->saveWeekdays(Landroid/app/Activity;Z)V
-
-    .line 422
-    const/4 p1, 0x0
-
-    move v0, p1
-
-    :goto_0
-    const/4 v1, 0x7
-
-    if-ge v0, v1, :cond_4
-
-    .line 423
-    const/4 v1, 0x5
-
-    const/4 v2, 0x1
-
-    if-eqz p2, :cond_1
-
-    if-ge v0, v1, :cond_0
-
-    goto :goto_1
-
-    :cond_0
-    move v3, p1
-
-    goto :goto_2
-
-    :cond_1
-    :goto_1
-    move v3, v2
-
-    .line 424
-    :goto_2
-    iget-object v4, p0, Lcom/hltz/classreminder/MainActivity;->dayVisible:[Z
-
-    aput-boolean v3, v4, v0
-
-    .line 425
-    iget-object v4, p0, Lcom/hltz/classreminder/MainActivity;->dayBoxes:[Landroid/widget/CheckBox;
-
-    aget-object v4, v4, v0
-
-    invoke-virtual {v4, v3}, Landroid/widget/CheckBox;->setChecked(Z)V
-
-    .line 426
-    iget-object v3, p0, Lcom/hltz/classreminder/MainActivity;->dayBoxes:[Landroid/widget/CheckBox;
-
-    aget-object v3, v3, v0
-
-    if-eqz p2, :cond_3
-
-    if-ge v0, v1, :cond_2
-
-    goto :goto_3
-
-    :cond_2
-    move v2, p1
-
-    :cond_3
-    :goto_3
-    invoke-virtual {v3, v2}, Landroid/widget/CheckBox;->setEnabled(Z)V
-
-    .line 422
-    add-int/lit8 v0, v0, 0x1
-
-    goto :goto_0
-
-    .line 428
-    :cond_4
-    invoke-direct {p0}, Lcom/hltz/classreminder/MainActivity;->renderGrid()V
-
-    .line 429
-    return-void
-.end method
 
 .method synthetic lambda$buildUi$2$com-hltz-classreminder-MainActivity(Landroid/view/View;)V
     .locals 0
