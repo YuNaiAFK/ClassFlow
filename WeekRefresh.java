@@ -41,6 +41,7 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
         if(a instanceof MainActivity)screen=(MainActivity)a;
     }
     public void onActivityResumed(Activity a){
+        if(a==screen)UpdateCheck.resume(a,pending);
         if(pending && a==screen){
             pending=false;
             if(autoEnabled(screen))refresh(screen,false);
@@ -50,8 +51,8 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
         if(--visible==0 && !a.isChangingConfigurations())pending=true;
     }
     public void onActivityCreated(Activity a,Bundle b){}
-    public void onActivityDestroyed(Activity a){if(screen==a)screen=null;}
-    public void onActivityPaused(Activity a){}
+    public void onActivityDestroyed(Activity a){UpdateCheck.destroy(a);if(screen==a)screen=null;}
+    public void onActivityPaused(Activity a){UpdateCheck.pause(a);}
     public void onActivitySaveInstanceState(Activity a,Bundle b){}
     public static void fullSyncStarted(){instance.generation++;instance.setBusy(false);}
     void notice(boolean manual,String text){
@@ -101,4 +102,5 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
         },"week-refresh").start();
     }
 }
+
 
