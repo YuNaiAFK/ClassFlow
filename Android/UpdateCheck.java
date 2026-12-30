@@ -9,6 +9,7 @@ import android.widget.*;
 final class UpdateCheck {
     static final String AUTO="autoCheckUpdates";
     private static boolean running,manual;
+    private static long nextAuto;
     private static Activity foreground;
     private static AlertDialog prompt;
     private static Releases waiting;
@@ -108,16 +109,21 @@ final class UpdateCheck {
         if(explicit && !manual)Toast.makeText(a,"正在检查更新…",Toast.LENGTH_SHORT).show();
         manual|=explicit;
         if(running)return;
+        if(!explicit && android.os.SystemClock.elapsedRealtime()<nextAuto)return;
         running=true;
+        String current=version(a);
         new Thread(()->{
             Releases result;
-            try{result=Releases.fetch();}catch(Exception e){result=null;}
+            try{result=Releases.fetch(current);}catch(Exception e){result=null;}
             Releases latest=result;
             a.runOnUiThread(()->finish(a,latest));
         },"classflow-update").start();
     }
     private static void finish(Activity source,Releases latest){
         running=false;
+        nextAuto=android.os.SystemClock.elapsedRealtime()+(latest==null?60000:900000);
+        android.util.Log.i("ClassFlowUpdate", (Releases.limited()?"API limited; ":"")+
+            (latest==null?"check failed":"stable "+latest.version));
         boolean explicit=manual;
         manual=false;
         if(!explicit && !enabled(source))return;
@@ -132,7 +138,7 @@ final class UpdateCheck {
             Toast.makeText(a,"已是最新版本 "+version(a),Toast.LENGTH_SHORT).show();
         }else{
             new AlertDialog.Builder(a).setTitle("暂时无法检查更新")
-                .setMessage("请检查网络连接后重试。")
+                .setMessage(Releases.limited()?"GitHub 检查次数已达上限，备用页面也暂时无法访问。请稍后重试。":"无法获取 GitHub 正式版信息，请检查网络连接后重试。")
                 .setNegativeButton("取消",null)
                 .setPositiveButton("重试",(d,i)->start(a,true)).show();
         }

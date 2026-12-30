@@ -15,8 +15,16 @@ public final class ClassTimes {
         PendingIntent renewal=PendingIntent.getBroadcast(c,0,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         if(empty){alarms.cancel(renewal);return;}
         long week=7*AlarmManager.INTERVAL_DAY;
-        alarms.setInexactRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP,
-            android.os.SystemClock.elapsedRealtime()+week,week,renewal);
+        long next=android.os.SystemClock.elapsedRealtime()+week;
+        try{
+            alarms.setInexactRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP,next,week,renewal);
+        }catch(IllegalStateException full){
+            // At the UID limit Android rejects even a replacement. Rebuild this app's alarms.
+            if(android.os.Build.VERSION.SDK_INT<34)return;
+            alarms.cancelAll();
+            alarms.setInexactRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP,next,week,renewal);
+            Rain.refresh();
+        }
     }
     public static int alarmId(java.util.Calendar day,int courseIndex){
         return 1000000+courseIndex*400+day.get(java.util.Calendar.DAY_OF_YEAR);

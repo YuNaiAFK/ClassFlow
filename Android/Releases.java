@@ -39,21 +39,59 @@ final class Releases {
         }
         throw new IOException("No matching APK");
     }
-    static Releases fetch()throws Exception{
-        HttpURLConnection c=(HttpURLConnection)new URL(API).openConnection();
+    private static volatile long limitedUntil;
+    static boolean limited(){return limitedUntil>System.currentTimeMillis();}
+    static Releases fetch(String current)throws Exception{
+        if(!limited()){
+            try{return select(request(API));}
+            catch(IOException | JSONException unavailable){ /* Try GitHub's stable release page. */ }
+        }
+        String location=request(PAGE+"/latest");
+        String prefix=PAGE+"/tag/";
+        if(location==null || !location.startsWith(prefix))throw new IOException();
+        String tag=location.substring(prefix.length());
+        if(!tag.matches("v[0-9]{1,8}([.][0-9]{1,8}){2}"))throw new IOException();
+        String assets=PAGE+"/expanded_assets/"+tag;
+        String base=PAGE+"/download/"+tag+"/";
+        for(org.jsoup.nodes.Element a:org.jsoup.Jsoup.parse(request(assets),assets).select("a[href]")){
+            String link=a.absUrl("href");
+            if(!link.startsWith(base)||!link.substring(base.length()).matches("[a-zA-Z0-9_.-]+[.]apk"))continue;
+            JSONObject info=new JSONObject();
+            if(compare(tag.substring(1),current)>0){
+                try{
+                    org.jsoup.nodes.Element body=org.jsoup.Jsoup.parse(request(location)).selectFirst(".markdown-body");
+                    if(body!=null)info.put("body",body.wholeText());
+                }catch(IOException ignored){ /* Notes are optional. */ }
+            }
+            return new Releases(tag,info,link);
+        }
+        throw new IOException("No matching APK");
+    }
+    private static String request(String url)throws IOException{
+        HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
         try{
             c.setConnectTimeout(8000);c.setReadTimeout(12000);
             c.setUseCaches(false);c.setInstanceFollowRedirects(false);
             c.setRequestProperty("User-Agent","ClassFlow-Android");
-            c.setRequestProperty("Accept","application/vnd.github+json");
-            if(c.getResponseCode()!=200)throw new IOException();
+            if(API.equals(url))c.setRequestProperty("Accept","application/vnd.github+json");
+            int status=c.getResponseCode();
+            if(url.equals(PAGE+"/latest")){
+                if(status!=302 && status!=301 && status!=307)throw new IOException();
+                return c.getHeaderField("Location");
+            }
+            if(API.equals(url) && (status==429 || (status==403 && "0".equals(c.getHeaderField("X-RateLimit-Remaining"))))){
+                long now=System.currentTimeMillis();
+                long reset=1000L*c.getHeaderFieldInt("X-RateLimit-Reset",0);
+                limitedUntil=reset>now?Math.min(reset,now+3600000):now+300000;
+            }
+            if(status!=200)throw new IOException();
             try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] buf=new byte[8192];int n;
                 while((n=in.read(buf))!=-1){
                     if(out.size()+n>2097152)throw new IOException();
                     out.write(buf,0,n);
                 }
-                return select(new String(out.toByteArray(),StandardCharsets.UTF_8));
+                return new String(out.toByteArray(),StandardCharsets.UTF_8);
             }
         }finally{c.disconnect();}
     }

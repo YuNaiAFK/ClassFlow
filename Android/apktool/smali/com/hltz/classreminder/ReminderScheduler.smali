@@ -446,6 +446,7 @@
 
     if-eqz v4, :cond_5
 
+    :alarm_start
     .line 65
     invoke-virtual {v9}, Ljava/util/Calendar;->getTimeInMillis()J
 
@@ -479,6 +480,9 @@
 
     invoke-virtual {v3, v14, v4, v5, v2}, Landroid/app/AlarmManager;->setExact(IJLandroid/app/PendingIntent;)V
 
+    :alarm_end
+    .catch Ljava/lang/IllegalStateException; {:alarm_start .. :alarm_end} :alarm_full
+
     .line 72
     :goto_4
     add-int/lit8 v8, v8, 0x1
@@ -506,6 +510,8 @@
     goto/16 :goto_0
 
     .line 75
+    :alarm_full
+    move-exception v0
     :cond_8
     return v8
 
