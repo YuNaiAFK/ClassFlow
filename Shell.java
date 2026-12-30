@@ -161,14 +161,17 @@ public final class Shell {
     int fontSp;
     int scaled(int base){return Math.max(9,Math.round(base*fontSp/14f));}
 
-    void installAutoRefresh(LinearLayout panel){
-        Switch toggle=new Switch(a);
-        toggle.setText("打开应用时自动刷新课表");
+    void styleSwitch(Switch toggle){
         toggle.setTextColor(ink);
         toggle.setTextSize(15);
         toggle.setSwitchPadding(dp(12));
         toggle.setMinimumHeight(dp(56));
         toggle.setPadding(dp(4),0,dp(4),0);
+    }
+    void installAutoRefresh(LinearLayout panel){
+        Switch toggle=new Switch(a);
+        toggle.setText("打开应用时自动刷新课表");
+        styleSwitch(toggle);
         toggle.setChecked(WeekRefresh.autoEnabled(a));
         toggle.setOnCheckedChangeListener((button,checked)->
             appearance(a).edit().putBoolean(WeekRefresh.AUTO,checked).apply());
@@ -273,6 +276,8 @@ public final class Shell {
 
         type((TextView)body.getChildAt(2),14,ui.ink);
         type((TextView)body.getChildAt(3),14,ui.primary);
+        ScoreActivity page=(ScoreActivity)a;
+        page.termFilter=new ScoreFilter(page,ui,body);
     }
     View layout(ScrollView scroll){
         LinearLayout root=column(), body=(LinearLayout)scroll.getChildAt(0);
@@ -283,7 +288,9 @@ public final class Shell {
         View weather=body.getChildAt(1), terms=body.getChildAt(2), tip=body.getChildAt(3);
         View grid=body.getChildAt(7), notes=body.getChildAt(9);
         LinearLayout settings=(LinearLayout)body.getChildAt(8), filters=column();
-        for(int i=0;i<3;i++){View item=body.getChildAt(4);body.removeView(item);filters.addView(item);}
+        Switch weekend=(Switch)body.getChildAt(4);
+        body.removeView(weekend);
+        for(int i=0;i<2;i++){View item=body.getChildAt(4);body.removeView(item);filters.addView(item);}
         body.removeAllViews();
         LinearLayout bar=new LinearLayout(a), nav=new LinearLayout(a);
         bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(20),0,dp(8),0);
@@ -309,6 +316,9 @@ public final class Shell {
         watchGrid((ViewGroup)grid);schedule.addView(grid);style(filters);style(settings);installAppearance(settings);installFontSize(settings,(ViewGroup)grid);
         installAutoRefresh(settings);
         UpdateCheck.install(this,settings);
+        styleSwitch(weekend);
+        weekend.setText("周末自动切换到下一周课表");
+        settings.addView(weekend,3,new LayoutParams(-1,-2));
         settings.setBackground(shape(bg,0));settings.setPadding(dp(6),0,dp(6),dp(16));
         type((TextView)notes,13,dark?0xffc9c5d0:0xff565360);notes.setPadding(0,dp(12),0,0);type((TextView)tip,14,primary);
         ((TextView)notes).setText("点按课程可查看详情。为保证提醒准时送达，请允许自启动并将电池策略设为「不限制」。");

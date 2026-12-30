@@ -12,6 +12,22 @@ class ScoreTest {
         assert ScoreParser.parse(reordered).get(0).toCsv().startsWith("网络信息安全,必修,4,88,");
         assert ScoreParser.parse(html.replace("课程 名称","课程")).get(0).name.equals("Java程序设计");
         assert ScoreParser.parse(null).isEmpty();
+        String terms="<table id='dataList'><tr><th>开课学期</th><th>课程名称</th><th>成绩</th></tr>"
+            +"<tr><td>2025-2026-2</td><td>数学</td><td>83</td></tr>"
+            +"<tr><td>2026-2027-1</td><td>物理</td><td>95</td></tr>"
+            +"<tr><td></td><td>体育</td><td>85</td></tr>"
+            +"<tr><td>2026-2027-1</td><td>英语</td><td>87</td></tr></table>";
+        List<Score> rows=ScoreParser.parse(terms);
+        ScoreTerms filter=new ScoreTerms(rows);
+        assert filter.options.equals(Arrays.asList("全部学期","2026-2027-1","2025-2026-2","未标明学期"));
+        assert filter.select(0).equals(rows);
+        rows.clear();rows.addAll(filter.select(1));
+        assert rows.size()==2 && rows.get(1).toCsv().contains("英语") && rows.get(0).name.equals("物理");
+        assert filter.select(2).get(0).name.equals("数学");
+        assert filter.select(3).get(0).name.equals("体育");
+        assert filter.select(0).size()==4;
+        assert new ScoreTerms(Collections.emptyList()).select(0).isEmpty();
         System.out.println("Score tests passed");
     }
 }
+

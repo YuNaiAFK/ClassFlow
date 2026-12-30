@@ -10,7 +10,9 @@
 
 .field private listContainer:Landroid/widget/LinearLayout;
 
-.field private final scores:Ljava/util/List;
+.field termFilter:Lcom/hltz/classreminder/ScoreFilter;
+
+.field final scores:Ljava/util/List;
     .annotation system Ldalvik/annotation/Signature;
         value = {
             "Ljava/util/List<",
@@ -103,10 +105,13 @@
 .end method
 
 .method static synthetic access$500(Lcom/hltz/classreminder/ScoreActivity;)V
-    .locals 0
+    .locals 2
+    iget-object v0, p0, Lcom/hltz/classreminder/ScoreActivity;->termFilter:Lcom/hltz/classreminder/ScoreFilter;
+    iget-object v1, p0, Lcom/hltz/classreminder/ScoreActivity;->scores:Ljava/util/List;
+    invoke-virtual {v0, v1}, Lcom/hltz/classreminder/ScoreFilter;->reset(Ljava/util/List;)V
 
     .line 28
-    invoke-direct {p0}, Lcom/hltz/classreminder/ScoreActivity;->renderList()V
+    invoke-virtual {p0}, Lcom/hltz/classreminder/ScoreActivity;->renderList()V
 
     return-void
 .end method
@@ -1214,7 +1219,7 @@
     return-object p2
 .end method
 
-.method private renderList()V
+.method final renderList()V
     .locals 13
 
     .line 174
@@ -2034,11 +2039,12 @@
     invoke-virtual {p0, p1}, Lcom/hltz/classreminder/ScoreActivity;->setContentView(Landroid/view/View;)V
 
     .line 42
-    invoke-direct {p0}, Lcom/hltz/classreminder/ScoreActivity;->renderList()V
+    invoke-virtual {p0}, Lcom/hltz/classreminder/ScoreActivity;->renderList()V
 
     .line 43
     return-void
 .end method
+
 
 
 

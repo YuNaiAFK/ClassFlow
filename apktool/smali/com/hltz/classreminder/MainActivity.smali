@@ -1912,29 +1912,29 @@
     invoke-virtual {v2, v4, v3}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
     .line 358
-    new-instance v3, Landroid/widget/CheckBox;
+    new-instance v3, Landroid/widget/Switch;
 
-    invoke-direct {v3, v0}, Landroid/widget/CheckBox;-><init>(Landroid/content/Context;)V
+    invoke-direct {v3, v0}, Landroid/widget/Switch;-><init>(Landroid/content/Context;)V
 
     .line 359
     const-string v4, "\u5468\u672b\u81ea\u52a8\u5207\u6362\u5230\u4e0b\u4e00\u5468"
 
-    invoke-virtual {v3, v4}, Landroid/widget/CheckBox;->setText(Ljava/lang/CharSequence;)V
+    invoke-virtual {v3, v4}, Landroid/widget/Switch;->setText(Ljava/lang/CharSequence;)V
 
     .line 360
-    invoke-virtual {v3, v7}, Landroid/widget/CheckBox;->setTextSize(F)V
+    invoke-virtual {v3, v7}, Landroid/widget/Switch;->setTextSize(F)V
 
     .line 361
     invoke-direct {v0, v6, v9}, Lcom/hltz/classreminder/MainActivity;->c(Ljava/lang/String;Ljava/lang/String;)I
 
     move-result v4
 
-    invoke-virtual {v3, v4}, Landroid/widget/CheckBox;->setTextColor(I)V
+    invoke-virtual {v3, v4}, Landroid/widget/Switch;->setTextColor(I)V
 
     .line 362
     iget-boolean v4, v0, Lcom/hltz/classreminder/MainActivity;->weekendAuto:Z
 
-    invoke-virtual {v3, v4}, Landroid/widget/CheckBox;->setChecked(Z)V
+    invoke-virtual {v3, v4}, Landroid/widget/Switch;->setChecked(Z)V
 
     .line 363
     new-instance v4, Landroid/widget/LinearLayout$LayoutParams;
@@ -1960,7 +1960,7 @@
 
     invoke-direct {v4, v0}, Lcom/hltz/classreminder/MainActivity$$ExternalSyntheticLambda11;-><init>(Lcom/hltz/classreminder/MainActivity;)V
 
-    invoke-virtual {v3, v4}, Landroid/widget/CheckBox;->setOnCheckedChangeListener(Landroid/widget/CompoundButton$OnCheckedChangeListener;)V
+    invoke-virtual {v3, v4}, Landroid/widget/Switch;->setOnCheckedChangeListener(Landroid/widget/CompoundButton$OnCheckedChangeListener;)V
 
     .line 375
     new-instance v3, Landroid/widget/LinearLayout;
@@ -6105,6 +6105,7 @@
     .line 101
     return-void
 .end method
+
 
 
 

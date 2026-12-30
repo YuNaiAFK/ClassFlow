@@ -19,3 +19,8 @@ class LoginClient {
 }
 class ReminderScheduler { static native int scheduleAll(Context context); }
 
+class ScoreActivity extends android.app.Activity {
+    List<Score> scores;
+    ScoreFilter termFilter;
+    native void renderList();
+}
