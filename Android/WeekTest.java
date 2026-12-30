@@ -4,6 +4,9 @@ import java.text.SimpleDateFormat;
 class WeekTest {
  static Course item(String room,String weeks){ Course c=new Course();c.name="数学";c.room=room;c.weeks=weeks;return c; }
  public static void main(String[] args)throws Exception{
+    Course original=item("A","第1-6周"),incoming=item("B","第1-6周");
+    WeekData.merge(Arrays.asList(original),Arrays.asList(incoming),2,6);
+    assert original.weeks.equals("第1-6周")&&incoming.weeks.equals(original.weeks);
     List<Course> data=WeekData.merge(Arrays.asList(item("A","第1-6周"),item("B","第2周")),Arrays.asList(item("C","第1-6周")),3,6);
     assert data.size()==3;
     for(int w=1;w<=6;w++){

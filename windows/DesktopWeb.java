@@ -22,8 +22,15 @@ final class DesktopWeb {
         String route=school==1?"hstc":school==2?("10.10.0.122".equals(host)?"lan":"dh"):"hltz";
         return receive(start(route+":"+task),task);
     }
-    static WebResult portal(int school)throws IOException{
-        return receive(start(school+":all"),"both");
+    static void logout(int school)throws IOException{
+        Process p=start(school+":logout");
+        try{if(p.waitFor()!=0)throw new IOException("无法清除网页登录状态");}
+        catch(InterruptedException e){Thread.currentThread().interrupt();throw new IOException("退出中止");}
+    }
+    static WebResult portal(int school,String date,boolean auto)throws IOException{
+        if(date.isEmpty())return receive(start(school+":all"),"both");
+        if(!date.matches("\\d{4}-\\d{2}-\\d{2}"))throw new IOException("周次日期无效");
+        return receive(start(school+":"+(auto?"auto":"week")+":"+date),"weekly");
     }
     private static WebResult receive(Process p,String task)throws IOException{
         try(BufferedReader in=p.inputReader(StandardCharsets.UTF_8)){

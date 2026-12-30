@@ -59,13 +59,16 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
         if(manual && screen!=null && !screen.isFinishing())Toast.makeText(screen,text,Toast.LENGTH_SHORT).show();
     }
     void refresh(MainActivity a,boolean manual){
-        if(Schools.web(a)){if(manual)Schools.openWeb(a);return;}
+        boolean vpn=Schools.web(a);
         if(busy || !a.btnSync.isEnabled()){notice(manual,"正在同步课表");return;}
         Store db=new Store(a.getApplicationContext());
         List<WeekInfo> weeks=db.loadWeeks();
         String user=db.account(), password=db.password(), term=db.xnxq(), sjms=db.sjms();
-        if(user.isEmpty() || password.isEmpty() || term.isEmpty() || sjms.isEmpty() || weeks.isEmpty()){
+        if((!vpn&&(user.isEmpty()||password.isEmpty()||sjms.isEmpty()))||term.isEmpty()||weeks.isEmpty()){
             notice(manual,"请先在设置中保存并同步课表");return;
+        }
+        if(vpn&&!manual&&Schools.prefs(a).getString("webOwner","").isEmpty()){
+            Toast.makeText(a,"无法自动核对网页账号，请手动刷新",Toast.LENGTH_SHORT).show();return;
         }
         int week=WeekData.target(weeks,a.selectedWeek,new Date());
         if(week==0){notice(manual,"请先选择要刷新的周次");return;}
@@ -76,30 +79,60 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
         int school=Schools.school(a);
         new Thread(()->{
             try{
-                SchoolClient client=new SchoolClient(school);
-                client.login(user,password);
-                String html=client.fetchKbHtml(sjms,term,date);
+                WebResult web=vpn?HualiWeb.request(date,school,null,!manual):null;
+                String html;
+                if(vpn){
+                    List<WeekInfo> fresh=ScheduleParser.extractWeeks(web.main);
+                    if(!term.equals(ScheduleParser.extractXnxq(web.main))||fresh.size()!=weeks.size()
+                        ||!date.equals(fresh.get(week-1).date))throw new IllegalArgumentException();
+                    html=web.html;
+                }else{
+                    SchoolClient client=new SchoolClient(school);
+                    client.login(user,password);
+                    html=client.fetchKbHtml(sjms,term,date);
+                }
                 ScheduleParser.KbResult page=ScheduleParser.parseKbHtml(html);
                 if(page.rows.isEmpty() && page.courses.isEmpty() ||
                    page.courses.isEmpty() && html.contains("item-box"))throw new IllegalArgumentException();
+                List<Course> incoming=new ArrayList<>();
+                for(Course c:page.courses)if(!vpn||ScheduleParser.weekIncluded(c.weeks,week))incoming.add(c);
                 a.runOnUiThread(()->{
                     if(ticket!=generation)return;
                     setBusy(false);
                     if(!user.equals(db.account()) || !term.equals(db.xnxq()))return;
-                    List<Course> merged;
-                    try{merged=WeekData.merge(db.loadCourses(),page.courses,week,weeks.size());}
-                    catch(IllegalArgumentException e){UpdateCheck.failure(a,Feedback.Operation.WEEK,e);notice(manual,"周次不匹配，保留原课表");return;}
-                    db.saveCourses(merged);
-                    if(screen!=null && !screen.isFinishing())screen.redrawWeek();
-                    try{ReminderScheduler.scheduleAll(a.getApplicationContext());}
-                    catch(RuntimeException e){notice(manual,"课表已更新，提醒未能重排");return;}
-                    notice(manual,"第"+week+"周已刷新");
+                    Runnable update=()->{
+                        if(ticket!=generation||a.isDestroyed())return;
+                        List<Course> merged;
+                        try{merged=WeekData.merge(db.loadCourses(),incoming,week,weeks.size());}
+                        catch(IllegalArgumentException e){UpdateCheck.failure(a,Feedback.Operation.WEEK,e);notice(manual,"周次不匹配，保留原课表");return;}
+                        if(vpn&&!web.owner.isEmpty()&&Schools.prefs(a).getString("webOwner","").isEmpty()){
+                            android.content.SharedPreferences p=Schools.prefs(a);
+                            ScoreSnapshot grades=ScoreSnapshot.read(Schools.owner(p),p.getString("grades.v1",null));
+                            android.content.SharedPreferences.Editor editor=p.edit().putString("webOwner",web.owner);
+                            try{
+                                if(grades!=null)editor.putString("grades.v1",grades.encode("web:"+Schools.IDS[school]+web.owner));
+                                editor.apply();
+                            }catch(org.json.JSONException e){UpdateCheck.failure(a,Feedback.Operation.WEEK,e);return;}
+                        }
+                        db.saveCourses(merged);
+
+                        if(screen!=null && !screen.isFinishing())screen.redrawWeek();
+                        try{ReminderScheduler.scheduleAll(a.getApplicationContext());}
+                        catch(RuntimeException e){notice(manual,"课表已更新，提醒未能重排");return;}
+                        notice(manual,"第"+week+"周已刷新");
+                    };
+                    if(a.isDestroyed()||a.isFinishing())return;
+                    if(vpn)Schools.confirmOwner(a,web,!manual,update);else update.run();
                 });
             }catch(Exception e){
                 a.runOnUiThread(()->{
                     if(ticket!=generation)return;
                     setBusy(false);
                     if(manual)UpdateCheck.failure(a,Feedback.Operation.WEEK,e);
+                    else if(vpn){
+                        Feedback.record(Feedback.Operation.WEEK,e);
+                        Toast.makeText(a,"网页刷新失败，请手动刷新并确认登录。已保留原课表",Toast.LENGTH_LONG).show();
+                    }
                     else if(Feedback.record(Feedback.Operation.WEEK,e)!=null)
                         Toast.makeText(a,"刷新失败，可在设置 → 问题反馈发送匿名日志",Toast.LENGTH_LONG).show();
                     notice(manual,"刷新失败，已保留原课表");

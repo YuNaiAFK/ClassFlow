@@ -49,7 +49,13 @@ public final class SchoolClient extends CampusClient {
             if(!term.equals(ScheduleParser.extractXnxq(result.main)))throw new IOException("学期已变化，请重新同步");
             return result.html;
         }
-        return original==null?super.fetchKbHtml(mode,term,date):original.fetchKbHtml(mode,term,date);
+        String html=original==null?super.fetchKbHtml(mode,term,date):original.fetchKbHtml(mode,term,date);
+        if(!date.equals("all")){
+            ScheduleParser.KbResult page=ScheduleParser.parseKbHtml(html);
+            if(page.rows.isEmpty()||page.courses.isEmpty()&&html.contains("item-box"))
+                throw new IOException("未识别到有效周课表");
+        }
+        return html;
     }
     @Override public String fetchScores(String term)throws IOException{
         if(tableHome!=null)return HualiWeb.login("grades",school,tableHome).html;

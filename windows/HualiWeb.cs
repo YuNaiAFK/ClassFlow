@@ -12,12 +12,16 @@ sealed class HualiWeb : Form {
     readonly Button resume=new Button();
     readonly Label hint=new Label();
     readonly string task;
+    readonly string request;
     int generation, school;
     string route="",coursePart="",scorePart="";
+    bool HiddenTask {get{return task=="auto"||task=="logout";}}
+    readonly Timer deadline=new Timer{Interval=30000};
+    string marker="";
     bool Tables {get{return route!="";}}
     bool Partial {get{return coursePart!=""||scorePart!="";}}
     void FinishTables(){
-        Console.Out.WriteLine("ok:"+(coursePart==""?"|":coursePart)+"|"+scorePart);
+        Console.Out.WriteLine("ok:"+(coursePart==""?"|":coursePart)+"|"+scorePart+marker);
         Console.Out.Flush();Close();
     }
     bool Portal {get{return Tables||school!=0;}}
@@ -39,6 +43,7 @@ sealed class HualiWeb : Form {
     HualiWeb(string task){
         if(task.Contains(":")){
             string[] args=task.Split(':');task=args[1];
+            request=args.Length==3?args[2]:task;
             if(args[0]=="3"||args[0]=="4")school=int.Parse(args[0]);
             else{route=args[0];school=route=="hstc"?1:route=="hltz"?0:2;}
             scan.Tick+=(s,e)=>{if(resume.Enabled)Continue(null,e);};
@@ -53,7 +58,7 @@ sealed class HualiWeb : Form {
         var bar=new Panel{Dock=DockStyle.Top,Height=72,Padding=new Padding(15,12,15,12),BackColor=Color.FromArgb(232,247,244)};
         hint.Text=Portal?Guide:Hanshan?"请在校方页面选择扫码登录。":"请使用与课表通相同的账号，在校方页面完成登录和验证码，再点击右侧按钮。";
         hint.Dock=DockStyle.Fill;hint.TextAlign=ContentAlignment.MiddleLeft;
-        resume.Dock=DockStyle.Right;resume.Width=130;resume.Text=Portal?"同步课表和成绩":Hanshan?"打开教务系统":task=="grades"?"继续查询":"继续同步";
+        resume.Dock=DockStyle.Right;resume.Width=130;resume.Text=task=="week"?"刷新选中周":Portal?"同步课表和成绩":Hanshan?"打开教务系统":task=="grades"?"继续查询":"继续同步";
         resume.BackColor=Color.Teal;resume.ForeColor=Color.White;resume.FlatStyle=FlatStyle.Flat;
         resume.Enabled=false;if(Hanshan)resume.Click+=(s,e)=>web.CoreWebView2.Navigate("https://jwgl.hstc.edu.cn/");
         else resume.Click+=Continue;
@@ -61,6 +66,11 @@ sealed class HualiWeb : Form {
         reload.Click+=(s,e)=>{if(web.CoreWebView2!=null)web.CoreWebView2.Navigate(StartUrl);};
         bar.Controls.Add(hint);bar.Controls.Add(reload);bar.Controls.Add(resume);
         web.Dock=DockStyle.Fill;Controls.Add(web);Controls.Add(bar);
+        if(HiddenTask){
+            ShowInTaskbar=false;Opacity=0;
+            deadline.Tick+=(s,e)=>{Environment.ExitCode=2;Close();};deadline.Start();
+            FormClosed+=(s,e)=>deadline.Dispose();
+        }
         Shown+=Init;
     }
     async void Init(object sender,EventArgs args){
@@ -68,9 +78,11 @@ sealed class HualiWeb : Form {
             string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ClassFlow","WebView2");
             var env=await CoreWebView2Environment.CreateAsync(null,dir);
             var options=env.CreateCoreWebView2ControllerOptions();
-            options.IsInPrivateModeEnabled=true;
+            options.IsInPrivateModeEnabled=school<3;
+            if(school>=3)options.ProfileName="ClassFlow"+school;
             await web.EnsureCoreWebView2Async(env,options);
             var core=web.CoreWebView2;
+            if(task=="logout"){await core.Profile.ClearBrowsingDataAsync();Close();return;}
             core.Settings.IsPasswordAutosaveEnabled=false;core.Settings.IsGeneralAutofillEnabled=false;
             core.Settings.IsWebMessageEnabled=false;core.Settings.AreHostObjectsAllowed=false;
             core.NavigationStarting+=(s,e)=>{
@@ -79,7 +91,7 @@ sealed class HualiWeb : Form {
             };
             core.NavigationCompleted+=(s,e)=>{
                 resume.Enabled=e.IsSuccess && Trusted(core.Source);
-                if(Portal&&resume.Enabled){hint.Text=Partial?"请打开另一项或保存已读取项":Tables?"请登录并打开学期课表或成绩查询":Guide;scan.Start();return;}
+                if(Portal&&resume.Enabled){hint.Text=task=="week"?"确认登录后仅刷新选中周，不更新成绩。":Partial?"请打开另一项或保存已读取项":Tables?"请登录并打开学期课表或成绩查询":Guide;scan.Start();return;}
                 hint.Text=resume.Enabled?Hanshan?"请用微信或智慧韩园 App 扫码。认证后可尝试打开教务系统，不会自动同步。":"请确认已用同一账号完成校方登录和验证码，再点击继续。":"页面加载失败，请检查网络后重新加载。";
             };
             core.NewWindowRequested+=(s,e)=>{e.Handled=true;if(Trusted(e.Uri))core.Navigate(e.Uri);};
@@ -100,7 +112,7 @@ sealed class HualiWeb : Form {
             using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("HualiWeb.js")))js=reader.ReadToEnd();
             if(!Trusted(web.CoreWebView2.Source))return;
             if(Portal&&sender!=null)await web.ExecuteScriptAsync("delete window.__classflowTried");
-            if(await web.ExecuteScriptAsync(js+"('"+task+"',"+school+","+(Tables?"true":"false")+")")!="true")return;
+            if(await web.ExecuteScriptAsync(js+"('"+(request??task)+"',"+school+","+(Tables?"true":"false")+")")!="true")return;
             for(int i=0;i<(Portal?240:120);i++){
                 await Task.Delay(300);
                 if(IsDisposed||serial!=generation)return;
@@ -109,6 +121,10 @@ sealed class HualiWeb : Form {
                 if(result=="\"calendar\"")message="请打开含第一周日期的学期课表";
                 if(result=="\"tables\"")message="请打开学期课表或成绩查询，使用完整列表。";
                 if(result.StartsWith("\"cf:")&&result.EndsWith("\"")&&serial==generation){
+                    int mark=result.LastIndexOf('#');
+                    string next=mark<0?"":result.Substring(mark,result.Length-mark-1);
+                    if(next!=marker){coursePart=scorePart="";marker=next;}
+                    if(mark>=0)result=result.Substring(0,mark)+"\"";
                     var parts=result.Substring(4,result.Length-5).Split('|');
                     if(parts.Length!=3)return;
                     if(parts[0]!=""&&parts[1]!="")coursePart=parts[0]+"|"+parts[1];
@@ -132,6 +148,6 @@ sealed class HualiWeb : Form {
     }
     [STAThread] static void Main(string[] args){
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-        Application.Run(new HualiWeb(args.Length==1 && System.Text.RegularExpressions.Regex.IsMatch(args[0],"^(([34]|hstc|hltz|dh|lan):)?(grades|all)$|^hstc$")?args[0]:"all"));
+        Application.Run(new HualiWeb(args.Length==1 && System.Text.RegularExpressions.Regex.IsMatch(args[0],"^(([34]|hstc|hltz|dh|lan):)?(grades|all)$|^[34]:((auto|week):[0-9]{4}-[0-9]{2}-[0-9]{2}|logout)$|^hstc$")?args[0]:"all"));
     }
 }

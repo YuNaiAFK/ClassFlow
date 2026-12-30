@@ -113,7 +113,7 @@ final class Services {
                 checking=false;
                 try{
                     Release r=get();if(r==null)throw new IOException();
-                    if(java.lang.module.ModuleDescriptor.Version.parse(r.version).compareTo(java.lang.module.ModuleDescriptor.Version.parse("1.1.7"))<=0){
+                    if(java.lang.module.ModuleDescriptor.Version.parse(r.version).compareTo(java.lang.module.ModuleDescriptor.Version.parse("1.1.8"))<=0){
                         if(manual)app.message("当前已是最新版本。");return;
                     }
                     if(JOptionPane.showConfirmDialog(app,"Windows "+r.version+" 正式版可用。现在下载单文件 EXE？","课表通更新",0)==0)download(r);
@@ -254,7 +254,7 @@ final class Services {
                 if(c.startSection<2*i+1)continue;
                 String key=time+c.name+c.room;
                 String info=time(i)+"  "+c.name+"  "+c.room;
-                if((db.count("school")==0||db.local.contains(c))&&db.on("remind")&&seconds<=lead*60&&sent.add(key))result.add(info);
+                if(db.on("remind")&&seconds<=lead*60&&sent.add(key))result.add(info);
                 if(seconds<=3600&&db.get("rain").equals("true")){
                     int chance=0;
                     for(var h=time.withMinute(0);h.isBefore(time.plusMinutes(90));h=h.plusHours(1))

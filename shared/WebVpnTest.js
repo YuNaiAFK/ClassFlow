@@ -27,12 +27,18 @@ async function test(school,task,fail){
     assert.equal(run(task,school),false);
     assert.equal(requests.length,0);
     document.querySelectorAll=()=>[];
+    if(task==="week")document.body.innerText="学号：TEST0001";
     assert.equal(run(task,7-school),false);
-    assert.equal(run(task,school),true);
+    assert.equal(run(task==="week"?"2026-09-07":task,school),true);
     await new Promise(resolve=>setImmediate(resolve));
     assert.match(window.__classflowResult.value,/^ok:/);
     assert(decodeURIComponent(window.__classflowResult.value).includes("数学"));
     const [,kb,grades]=window.__classflowResult.value.split("|");
+    if(task==="week"){
+        assert(requests[1].includes("rq=2026-09-07"));
+        assert.equal(grades,"#TEST0001");assert(kb);assert.equal(requests.length,2);
+        assert(!requests.some(path=>path.includes("cjcx")));return;
+    }
     assert.equal(!!kb,fail!=="loadkb");
     assert.equal(!!grades,fail!=="cjcx_list");
     assert.equal(requests.length,4);
@@ -40,4 +46,4 @@ async function test(school,task,fail){
     assert(requests[3].includes("cjcx_list"));
     console.log(location.hostname,task,fail||"both","passed");
 }
-Promise.all([3,4].flatMap(s=>["all","grades"].flatMap(t=>["","loadkb","cjcx_list"].map(f=>test(s,t,f))))).catch(e=>{console.error(e);process.exitCode=1});
+Promise.all([3,4].flatMap(s=>[test(s,"week",""),...["all","grades"].flatMap(t=>["","loadkb","cjcx_list"].map(f=>test(s,t,f)))] )).catch(e=>{console.error(e);process.exitCode=1});

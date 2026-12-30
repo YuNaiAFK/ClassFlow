@@ -321,7 +321,8 @@
 
     .line 1101
     :catch_0
-    move-exception v3
+    move-exception v0
+    goto :report_failure
 
     :cond_2
     nop
@@ -379,6 +380,7 @@
     .line 1146
     :catch_1
     move-exception v0
+    :report_failure
 
     iget-object v1, p0, Lcom/hltz/classreminder/MainActivity$6;->this$0:Lcom/hltz/classreminder/MainActivity;
 

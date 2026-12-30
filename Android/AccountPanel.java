@@ -17,6 +17,7 @@ public final class AccountPanel {
         return c.getSharedPreferences("class_reminder",Context.MODE_PRIVATE);
     }
     static boolean signedIn(SharedPreferences p){
+        if(CampusClient.isWeb(Schools.selected(p)))return p.contains("lastSync")||p.contains("grades.v1");
         return !p.getString("account","").isEmpty() && !p.getString("password","").isEmpty()
             && p.getBoolean("authenticated",!p.getString("lastSync","").isEmpty());
     }
@@ -75,11 +76,11 @@ public final class AccountPanel {
             .setNegativeButton("取消",null).setPositiveButton("退出登录",(d,i)->logout()).show();
     }
     private void logout(){
-        request.clear();
+        request.clear();Feedback.clear();
         WeekRefresh.fullSyncStarted();
         if(Schools.school(host)!=0)Schools.clearWebSession();
         SharedPreferences.Editor edit=prefs.edit();
-        edit.remove("portalImported").remove("portalProfile").remove("school");
+        edit.remove("portalImported").remove("portalProfile").remove("webOwner").remove("school");
         for(String key:new String[]{"account","password","authenticated","lastSync","semesterStart","sjms","xnxq",
                 "weeks","courses","kb_rows","kb_remark","grades.v1"})edit.remove(key);
         edit.putInt("alarmEpoch",prefs.getInt("alarmEpoch",0)+1).apply();
@@ -92,6 +93,6 @@ public final class AccountPanel {
     }
     public static boolean accept(Context c,Intent i){
         SharedPreferences p=store(c);
-        return Schools.school(c)==0 && signedIn(p) && i.getIntExtra("alarmEpoch",0)==p.getInt("alarmEpoch",0);
+        return signedIn(p) && i.getIntExtra("alarmEpoch",0)==p.getInt("alarmEpoch",0);
     }
 }

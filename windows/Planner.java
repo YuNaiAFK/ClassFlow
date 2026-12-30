@@ -31,9 +31,18 @@ final class Planner {
             s.term=get(k+"term");s.score=get(k+"score");s.nature=get(k+"nature");s.examType=get(k+"type");scores.add(s);
         }
     }
+    private Planner(Planner source){file=source.file;restore(source);}
+    Planner snapshot(){return new Planner(this);}
+    void restore(Planner source){
+        p.clear();p.putAll(source.p);start=source.start;
+        local=new ArrayList<>(source.local);remote=new ArrayList<>(source.remote);scores=new ArrayList<>(source.scores);
+    }
     int count(String k){return Integer.parseInt(p.getProperty(k,"0"));}
     String get(String k){return p.getProperty(k,"");}
     void put(String k,Object v){p.setProperty(k,String.valueOf(v));}
+    void saveOrRestore(Planner before)throws IOException{
+        try{save();}catch(IOException e){restore(before);throw new IOException("本地保存失败");}
+    }
     void save()throws IOException{
         p.keySet().removeIf(key->key.toString().matches("(local|remote|g)[0-9]+\\..+"));
         put("start",start);
@@ -63,7 +72,7 @@ final class Planner {
     }
     void clear(){
         remote.clear();scores.clear();p.keySet().removeIf(k->k.toString().matches("(date|slot)[0-9]+"));
-        for(String k:List.of("term","synced","owner","school","scoreDate","password","weeks","remark"))p.remove(k);
+        for(String k:List.of("term","synced","owner","webOwner","school","scoreDate","password","weeks","remark"))p.remove(k);
     }
     boolean on(String key){return Boolean.parseBoolean(p.getProperty(key,"true"));}
     int days(){return count("days")==0?127:count("days");}

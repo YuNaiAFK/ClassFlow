@@ -32,6 +32,21 @@ class DesktopTest {
         }
         Score s=new Score();s.name="大学英语";s.credit="3";s.gpa="4";s.term="2026-2027-1";s.score="95";model.scores.add(s);
         model.save();Planner db=new Planner(file);assert db.at(4,1,1).size()==1&&db.at(7,1,1).isEmpty()&&db.scores.size()==1;
+        // A regular file cannot contain a child path. Force a real failed save.
+        Planner blocked=new Planner(file.resolve("cannot-write.properties"));
+        blocked.put("owner","original");blocked.scores.add(s);
+        Planner previous=blocked.snapshot();
+        blocked.clear();blocked.put("owner","replacement");
+        try{blocked.saveOrRestore(previous);throw new AssertionError("expected write failure");}
+        catch(java.io.IOException expected){assert expected.getMessage().equals("本地保存失败");}
+        assert blocked.get("owner").equals("original")&&blocked.scores.size()==1;
+        Planner testCopy=db.snapshot();
+        testCopy.put("webOwner","demo");testCopy.put("school",3);
+        Planner prior=testCopy.snapshot();
+        testCopy.clear();
+        assert testCopy.get("webOwner").isEmpty()&&testCopy.scores.isEmpty();
+        testCopy.restore(prior);
+        assert testCopy.scores.size()==1&&testCopy.get("webOwner").equals("demo");
         SwingUtilities.invokeAndWait(()->{
             DesktopApp a=new DesktopApp(db);
             try{
@@ -50,6 +65,8 @@ class DesktopTest {
                     assert a.services.place()==WeatherPlace.values()[i];
                     assert a.services.due(time.minusMinutes(40)).size()==1;
                     assert a.services.due(time.minusMinutes(40)).isEmpty();
+                    assert a.services.due(time).size()==1;
+                    assert a.services.due(time).isEmpty();
                 }
                 db.put("rainPlace",WeatherPlace.choice(6));
                 assert a.services.place()==WeatherPlace.CHAOHU;

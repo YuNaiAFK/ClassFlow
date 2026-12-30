@@ -17,9 +17,11 @@ final class HualiWeb {
     private final String task;
     private int school;
     private String tableHome;
-    private String coursePart="",scorePart="";
+    private String coursePart="",scorePart="",marker="";
+    private boolean background;
+    private boolean silent(){return background;}
     private boolean partial(){return !coursePart.isEmpty()||!scorePart.isEmpty();}
-    private void finishTables(){data="ok:"+(coursePart.isEmpty()?"|":coursePart)+"|"+scorePart;close();}
+    private void finishTables(){data="ok:"+(coursePart.isEmpty()?"|":coursePart)+"|"+scorePart+marker;close();}
     private boolean portal(){return tableHome!=null||CampusClient.isWeb(school);}
     private void scan(int ticket){
         UI.postDelayed(()->{if(!done&&ticket==generation&&resume.isEnabled())read();},1500);
@@ -42,17 +44,21 @@ final class HualiWeb {
         return login(task,school,null);
     }
     static WebResult login(String task,int school,String home)throws IOException{
+        return request(task,school,home,false);
+    }
+    static WebResult request(String task,int school,String home,boolean background)throws IOException{
         if(!task.matches("all|grades|[0-9]{4}-[0-9]{2}-[0-9]{2}"))throw new IOException("周次日期无效");
-        HualiWeb flow=new HualiWeb(task);flow.school=school;flow.tableHome=home;
+        HualiWeb flow=new HualiWeb(task);flow.school=school;flow.tableHome=home;flow.background=background;
         UI.post(()->{
             try{flow.show();}catch(Exception ex){flow.close();}
         });
         try{
-            if(!flow.closed.await(10,TimeUnit.MINUTES))throw new IOException("网页验证超时，请重试");
+            if(!flow.closed.await(flow.silent()?25:600,TimeUnit.SECONDS))throw new IOException("网页验证超时，请重试");
         }catch(InterruptedException e){
             Thread.currentThread().interrupt();throw new IOException("网页登录已中止");
         }finally{UI.post(flow::close);}
-        return new WebResult(flow.data,CampusClient.isWeb(school)?"both":task);
+        if(background&&flow.data==null)throw new IOException("请重新确认网页账号");
+        return new WebResult(flow.data,CampusClient.isWeb(school)?(task.equals("all")?"both":"weekly"):task);
     }
     static void destroy(Activity a){
         if(active!=null && active.dialog!=null && active.dialog.getOwnerActivity()==a)active.close();
@@ -102,7 +108,7 @@ final class HualiWeb {
         info=new TextView(a);Shell.type(info,14,ui.ink);info.setPadding(pad,pad,pad,pad);root.addView(info);
         web=new WebView(a);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         Button cancel=new Button(a),reload=new Button(a);resume=new Button(a);
-        cancel.setText(hanshan()?"关闭":"取消");reload.setText("重载");resume.setText(portal()?"同步课表和成绩":hanshan()?"打开教务系统":task.equals("grades")?"继续查询":"继续同步");
+        cancel.setText(hanshan()?"关闭":"取消");reload.setText("重载");resume.setText(CampusClient.isWeb(school)&&!task.equals("all")?"刷新选中周":portal()?"同步课表和成绩":hanshan()?"打开教务系统":task.equals("grades")?"继续查询":"继续同步");
         for(Button b:new Button[]{cancel,reload,resume}){
             ui.style(b);bar.addView(b,new LinearLayout.LayoutParams(0,ui.dp(48),b==resume?2:1));
         }
@@ -124,16 +130,20 @@ final class HualiWeb {
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
                 generation++;resume.setEnabled(false);
                 if(!trusted(url)){v.stopLoading();info.setText("已阻止跳转至校外站点");return;}
-                info.setText(partial()?"请打开另一项，或保存已读取的数据":tableHome!=null?"请登录乘方并打开学期课表或成绩查询":portal()?CampusClient.WEBVPN_HINT:hanshan()?"可用微信或智慧韩园 App 扫码，也可选账号或短信登录。验证后可尝试打开教务系统。":"请用同一账号完成校方登录和验证码，再点下方继续按钮。");
+                info.setText(partial()?"请打开另一项，或保存已读取的数据":tableHome!=null?"请登录乘方并打开学期课表或成绩查询":CampusClient.isWeb(school)&&!task.equals("all")?"确认登录后仅刷新选中周，不更新成绩。":portal()?CampusClient.WEBVPN_HINT:hanshan()?"可用微信或智慧韩园 App 扫码，也可选账号或短信登录。验证后可尝试打开教务系统。":"请用同一账号完成校方登录和验证码，再点下方继续按钮。");
             }
             @Override public void onPageFinished(WebView v,String url){resume.setEnabled(trusted(url));if(portal()&&trusted(url))scan(generation);}
             @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){
                 if(r.isForMainFrame())info.setText("加载失败，请检查网络后重载。");
             }
         });
-        dialog.setContentView(root);dialog.show();
-        dialog.getWindow().setLayout(-1,-1);
-        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        dialog.setContentView(root);
+        if(!silent()){
+            dialog.show();
+            dialog.getWindow().setLayout(-1,-1);
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        if(CampusClient.isWeb(school)){web.loadUrl(home());return;}
         CookieManager.getInstance().removeAllCookies(ok->{if(!done)web.loadUrl(home());});
     }
     private void read(){
@@ -152,6 +162,10 @@ final class HualiWeb {
             if(done || ticket!=generation)return;
             if("\"wait\"".equals(r) && n<(portal()?240:120)){UI.postDelayed(()->poll(ticket,n+1),300);return;}
             if(r!=null&&r.startsWith("\"cf:")&&r.endsWith("\"")){
+                int mark=r.lastIndexOf('#');
+                String next=mark<0?"":r.substring(mark,r.length()-1);
+                if(!next.equals(marker)){coursePart="";scorePart="";marker=next;}
+                if(mark>=0)r=r.substring(0,mark)+"\"";
                 String[] parts=r.substring(4,r.length()-1).split("\\|",-1);
                 if(parts.length==3){
                     if(!parts[0].isEmpty()&&!parts[1].isEmpty())coursePart=parts[0]+"|"+parts[1];
@@ -175,7 +189,7 @@ final class HualiWeb {
             if(dialog!=null && dialog.isShowing())dialog.dismiss();
             if(web!=null){
                 if(web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);
-                web.destroy();Schools.clearWebSession();
+                web.destroy();if(!CampusClient.isWeb(school))Schools.clearWebSession();
             }
         }finally{if(active==this)active=null;closed.countDown();}
     }

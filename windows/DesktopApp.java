@@ -97,8 +97,10 @@ public class DesktopApp extends JFrame {
         b.addActionListener(e->action.run());return b;
     }
     void message(String msg){JOptionPane.showMessageDialog(this,msg,"课表通",JOptionPane.PLAIN_MESSAGE);}
-    void save(){
-        try{db.save();}catch(IOException e){message("无法保存本地数据，请检查文件夹权限和剩余空间。");}
+    boolean save(){
+        try{db.save();return true;}catch(IOException e){
+            status="本地保存失败，请检查文件夹权限和剩余空间。";message(status);return false;
+        }
     }
     long changed;
     final javax.swing.Timer transition=new javax.swing.Timer(16,e->{
@@ -347,19 +349,21 @@ public class DesktopApp extends JFrame {
         return p;
     }
     void feedback(){
-        if(Feedback.latest!=null){
-            int choice=JOptionPane.showOptionDialog(this,"选择反馈内容","问题反馈",-1,-1,null,
-                new String[]{"最近一次错误日志","普通反馈","取消"},"最近一次错误日志");
-            if(choice==0)report(Feedback.latest);
-            if(choice!=1)return;
+        Feedback.Log[] logs=Feedback.history();
+        if(logs.length>0){
+            Object[] options=new Object[logs.length+1];options[0]="普通反馈";
+            System.arraycopy(logs,0,options,1,logs.length);
+            Object selected=JOptionPane.showInputDialog(this,"最近错误在前","问题反馈",-1,null,options,options[1]);
+            if(selected==null)return;
+            if(selected instanceof Feedback.Log log){report(log);return;}
         }
         report(null);
     }
     void report(Feedback.Log log){
-        String version="Windows 1.1.7";
+        String version="Windows 1.1.8";
         String link=log==null?Feedback.link(version):log.link(version);
         String notice=log==null?Feedback.NOTICE:log.preview(version)+Feedback.HELP;
-        String[] choices={"前往 GitHub","复制链接","取消"};
+        String[] choices={"前往 GitHub",log==null?"复制链接":"复制日志","取消"};
         int answer=JOptionPane.showOptionDialog(this,notice,log==null?"问题反馈":"操作失败 · 匿名日志",-1,-1,null,choices,choices[0]);
         if(answer==0){
             try{Desktop.getDesktop().browse(java.net.URI.create(link));return;}
@@ -367,8 +371,8 @@ public class DesktopApp extends JFrame {
         }
         if(answer==0||answer==1){
             try{
-                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(link),null);
-                message("已复制反馈链接，请在浏览器中打开。");
+                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(log!=null&&answer==1?log.preview(version):link),null);
+                message(log!=null&&answer==1?"已复制匿名日志":"已复制反馈链接，请在浏览器中打开。");
             }catch(IllegalStateException ex){message("剪贴板正在使用，请稍后重试。");}
         }
     }
@@ -405,7 +409,7 @@ public class DesktopApp extends JFrame {
             rain,places,
             "天气位置按城市估算，可手动选择",button("降雨数据源  ·  "+(db.get("weatherHost").isEmpty()?"Open-Meteo":"和风天气"),false,services::weatherSettings),
             toggle("启动时检查正式版更新","updates"),button("检查更新",false,()->services.updates(true)),
-            db.get("password").isEmpty()?"教务账号":"已登录 · "+SCHOOLS[db.count("school")],button("同步整学期课表",false,()->sync(false)),"第一周的星期一（年-月-日）",monday,"本机数据",button("打开数据文件夹",false,()->{
+            db.get("owner").isEmpty()?"教务账号":"已登录 · "+SCHOOLS[db.count("school")],button("同步整学期课表",false,()->sync(false)),"第一周的星期一（年-月-日）",monday,"本机数据",button("打开数据文件夹",false,()->{
             try{Files.createDirectories(db.file.getParent());Desktop.getDesktop().open(db.file.getParent().toFile());}
             catch(IOException ex){message("无法打开数据文件夹");}
         }));
@@ -417,11 +421,25 @@ public class DesktopApp extends JFrame {
                 LocalDate day=LocalDate.parse(monday.getText().trim());if(day.getDayOfWeek()!=DayOfWeek.MONDAY)throw new IllegalArgumentException();
                 db.start=day;
             }catch(Exception e){message("请选择星期一，例如 2026-09-07。");return;}
-            db.put("size",size.getValue());save();week=db.preferred();status="设置已保存";draw();
+            db.put("size",size.getValue());if(!save())return;week=db.preferred();status="设置已保存";draw();
         }));
-        JButton clear=button(db.get("password").isEmpty()?"清除教务数据":"退出登录",false,()->{
+        JButton clear=button(db.get("owner").isEmpty()?"清除教务数据":"退出登录",false,()->{
             if(JOptionPane.showConfirmDialog(this,"清除已同步的课表、成绩和账号？手动添加的课程会保留。","清除教务数据",0)==0){
-                db.clear();services.resetForecast();filter=0;save();status="已清除教务数据";draw();
+                int index=db.count("school");
+                busy=true;status="正在清除教务数据…";draw();
+                new SwingWorker<Void,Void>(){
+                    protected Void doInBackground()throws Exception{
+                        if(CampusClient.isWeb(index))DesktopWeb.logout(index);
+                        return null;
+                    }
+                    protected void done(){
+                        busy=false;
+                        try{get();}catch(Exception e){status="无法清除网页会话，请重试退出登录。";draw();return;}
+                        Planner before=db.snapshot();db.clear();
+                        if(!save()){db.restore(before);draw();return;}
+                        Feedback.clear();services.sent.clear();services.resetForecast();filter=0;status="已清除教务数据";draw();
+                    }
+                }.execute();
             }
         });clear.setEnabled(!busy);buttons.add(clear);
         if(!db.get("password").isEmpty())buttons.add(button("仅忘记密码",false,()->{
@@ -433,9 +451,9 @@ public class DesktopApp extends JFrame {
         report.add(button("问题反馈",true,this::feedback),"East");
         JPanel middle=panel(new BorderLayout());middle.add(report,"North");page.add(middle);
         JPanel notes=panel(new GridLayout(0,1,5,8));pad(notes,20,0);
-        notes.add(text("课表通   /   Windows  1.1.7",16,ink));
+        notes.add(text("课表通   /   Windows  1.1.8",16,ink));
         notes.add(text("勾选记住登录后，密码由当前 Windows 用户加密保存。退出登录可清除。",14,muted));
-        notes.add(text("最小化后仍可提醒，关闭窗口即退出。普通上课提醒仅适用于华立及手动课程，降雨提醒支持所有学校。",14,muted));
+        notes.add(text("最小化后仍可提醒，关闭窗口即退出。所有学校均支持上课提醒和降雨提醒。",14,muted));
         page.add(notes,"South");
         JPanel wrap=panel(new BorderLayout());JScrollPane sc=new JScrollPane(page);
         sc.getViewport().setBackground(bg);sc.setBorder(null);sc.getVerticalScrollBar().setUnitIncrement(24);wrap.add(sc);
@@ -476,7 +494,7 @@ public class DesktopApp extends JFrame {
             hint.setText(switch(index){
                 case 0->"仅通过学校 HTTPS 站点登录。";
                 case 1->"下方可扫码登录智慧韩园，仅供网页查看，不会自动同步。";
-                case CampusClient.NEPU,CampusClient.HFZY->"先登录 WebVPN，再登录教务系统，自动同步课表和成绩。";
+                case CampusClient.NEPU,CampusClient.HFZY->"将保留 WebVPN 会话以便刷新。换账号请先退出登录。";
                 default->"请连接东华校园网。若无 HTTPS 登录页，无法同步。";
             });
         };
@@ -484,7 +502,11 @@ public class DesktopApp extends JFrame {
         return login;
     }
     void autoRefresh(){
-        if(db.on("refresh")&&!db.get("date1").isBlank()&&!db.get("password").isEmpty()&&!db.get("term").isEmpty())sync(false,true,true);
+        if(!db.on("refresh")||db.get("date1").isBlank()||db.get("term").isEmpty())return;
+        if(CampusClient.isWeb(db.count("school"))&&db.get("webOwner").isEmpty()){
+            status="无法自动核对网页账号，请手动刷新。";draw();return;
+        }
+        if(!db.get("password").isEmpty()||CampusClient.isWeb(db.count("school")))sync(false,true,true);
     }
     void sync(boolean grades){sync(grades,false,false);}
     void sync(boolean grades,boolean partial,boolean auto){
@@ -497,7 +519,7 @@ public class DesktopApp extends JFrame {
         String termBefore=db.get("term"),stored=db.get("password");
         String date=db.get("date"+target);
         if(partial&&date.isBlank()){if(!auto)message("请先同步整学期课表，并选择校历范围内的周次。");return;}
-        if(stored.isBlank()){
+        if(stored.isBlank()&&!auto&&!(partial&&CampusClient.isWeb(db.count("school")))){
         if(JOptionPane.showConfirmDialog(this,login,title,2,-1)!=0)return;
         }
         int index=school.getSelectedIndex();
@@ -510,20 +532,23 @@ public class DesktopApp extends JFrame {
         password.setText("");
         if(!vpn&&(id.isEmpty()||secret.length==0)){Arrays.fill(secret,'\0');message("请输入账号和密码。");return;}
         boolean different=!db.get("owner").isEmpty() && (db.count("school")!=index || !db.get("owner").equals(id));
+        if(different&&CampusClient.isWeb(db.count("school"))){Arrays.fill(secret,(char)0);message("更换学校前请先退出网页登录。");return;}
         if(different&&partial){Arrays.fill(secret,(char)0);message("切换账号请先同步整学期课表。");return;}
         if(different&&JOptionPane.showConfirmDialog(this,"切换账号成功后，旧账号的课表和成绩将被清除。继续？","更换账号",0)!=0){Arrays.fill(secret,'\0');return;}
         busy=true;spin.start();status="正在连接"+SCHOOLS[index]+"…";draw();
         new SwingWorker<Void,Void>(){
             Feedback.Operation operation=vpn?Feedback.Operation.WEB:Feedback.Operation.LOGIN;
+            WebResult result;
             String combinedStatus;
             List<Course> courses;List<Score> scores;String term,encrypted="",mode;List<WeekInfo> weeks;ScheduleParser.KbResult page;LocalDate start;
             protected Void doInBackground()throws Exception{
                 CampusClient client=vpn?null:new CampusClient(index,Base64.getEncoder()::encodeToString);
                 WebResult web=null;
                 if(vpn){
-                    web=DesktopWeb.portal(index);
+                    web=result=DesktopWeb.portal(index,partial?date:"",auto);
+                    if(partial&&web.main.isEmpty())throw new IOException("未识别到课表");
                     combinedStatus=web.summary();
-                    if(!web.grades.isEmpty())scores=web.grades;
+                    if(!partial&&!web.grades.isEmpty())scores=web.grades;
                     if(web.main.isEmpty())return null;
                 }
                 else try{
@@ -550,30 +575,41 @@ public class DesktopApp extends JFrame {
                     mode=ScheduleParser.extractSjms(html);
                     if(term.isBlank()||mode.isBlank())throw new IOException("未识别到学期信息");
                     weeks=ScheduleParser.extractWeeks(html);
-                    if(partial&&!vpn&&(!term.equals(termBefore)||target>weeks.size()||!weeks.get(target-1).date.equals(date)))
+                    if(partial&&(!term.equals(termBefore)||target>weeks.size()||!weeks.get(target-1).date.equals(date)))
                         throw new IOException("校历已变化，请同步整学期课表");
                     start=LocalDate.parse(weeks.getFirst().date).with(DayOfWeek.MONDAY);
                     String raw=web==null?client.fetchKbHtml(mode,term,partial?date:"all"):web.html;
                     page=ScheduleParser.parseKbHtml(raw);
                     courses=page.courses;
-                    if(courses.isEmpty()&&(!partial||web!=null||page.rows.isEmpty()||raw.contains("item-box")))throw new IOException("未识别到课表");
-                    if(partial&&!vpn&&web!=null)courses=courses.stream().filter(c->ScheduleParser.weekIncluded(c.weeks,target)).toList();
+                    if(courses.isEmpty()&&(!partial||(web!=null&&!vpn)||page.rows.isEmpty()||raw.contains("item-box")))throw new IOException("未识别到课表");
+                    if(partial&&web!=null)courses=courses.stream().filter(c->ScheduleParser.weekIncluded(c.weeks,target)).toList();
                 }
                 return null;
             }
             protected void done(){
-                busy=false;spin.stop();
+                spin.stop();
+                Planner before=db.snapshot();
+                int priorWeek=week,priorFilter=filter;
+                JTextField priorMonday=monday;
                 try{
                     get();
+                    if(vpn&&!different&&!db.get("owner").isEmpty()&&!result.sameOwner(db.get("webOwner"))){
+                        if(auto||(!db.get("webOwner").isEmpty()&&!result.owner.isEmpty()))
+                            throw new IOException("请重新确认网页账号");
+                        if(JOptionPane.showConfirmDialog(DesktopApp.this,WebResult.CONFIRM,"确认网页账号",0)!=0){
+                            status="已取消，保留本地数据。";return;
+                        }
+                    }
                     if(different){db.clear();filter=0;}
-                    if(partial&&!vpn)courses=WeekData.merge(db.remote,courses,target,weeks.size());
+                    if(vpn&&!result.owner.isEmpty())db.put("webOwner",result.owner);
+                    if(partial)courses=WeekData.merge(db.remote,courses,target,weeks.size());
                     db.put("password",encrypted);
                     db.put("school",index);if(services.forecastPlace!=services.place())services.resetForecast();db.put("owner",id);
                     String now=LocalDateTime.now().format(DateTimeFormatter.ofPattern("MM-dd HH:mm"));
                     if(scores!=null){db.scores=new ArrayList<>(scores);filter=0;db.put("scoreDate",now);}
                     if(courses!=null){
                         db.remote=new ArrayList<>(courses);db.put("synced",now);
-                        if(vpn||!partial){
+                        if(!partial){
                             db.put("remark",page.remark);
                             db.p.keySet().removeIf(k->k.toString().matches("slot[0-9]+"));
                             for(var row:page.rows)if(row.timeText.matches("([01]?[0-9]|2[0-3]):[0-5][0-9]-.+"))db.put("slot"+row.startSection,row.timeText);
@@ -583,18 +619,25 @@ public class DesktopApp extends JFrame {
                             monday=null;week=db.preferred();
                         }
                     }
-                    status=vpn?combinedStatus:title+"成功"+(keep&&encrypted.isEmpty()?"。网页登录不保存密码。":"");save();
+                    db.saveOrRestore(before);
+                    if(different){Feedback.clear();services.sent.clear();}
+                    status=vpn&&!partial?combinedStatus:title+"成功"+(keep&&encrypted.isEmpty()?"。网页登录不保存密码。":"");
+                    if(vpn&&!partial&&result.incomplete()){
+                        Feedback.record(Feedback.Operation.WEB,new IOException("未读取到完整课表和成绩"));
+                        status+="。可在问题反馈查看日志。";
+                    }
                 }catch(Exception ex){
+                    db.restore(before);week=priorWeek;filter=priorFilter;monday=priorMonday;
                     Throwable cause=ex.getCause()==null?ex:ex.getCause();
                     Feedback.Log log=Feedback.record(operation,cause);
                     String reason=cause instanceof IOException&&cause.getMessage()!=null&&cause.getMessage().matches("^[\\u4e00-\\u9fa5].{0,60}$")?cause.getMessage():"请检查网络和学校登录方式";
                     status=title+"失败："+reason+"。已保留本地数据。";
+                    if(auto&&vpn&&!"本地保存失败".equals(reason))status="网页刷新失败，请手动刷新并确认登录。已保留原课表。";
                     if(log!=null){
                         if(auto)status+=" 可通过问题反馈发送匿名日志。";
                         else report(log);
                     }
-                }
-                draw();
+                }finally{busy=false;draw();}
             }
         }.execute();
     }

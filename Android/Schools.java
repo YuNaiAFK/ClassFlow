@@ -23,30 +23,59 @@ public final class Schools {
     public static void gradeFailure(ContextWrapper panel,Exception failure){
         UpdateCheck.failure((Activity)panel.getBaseContext(),Feedback.Operation.GRADES,failure);
     }
+    static void confirmOwner(MainActivity host,WebResult result,boolean auto,Runnable apply){
+        SharedPreferences p=prefs(host);
+        String previous=p.getString("webOwner","");
+        if(!AccountPanel.signedIn(p)||result.sameOwner(previous)){apply.run();return;}
+        if(auto||(!previous.isEmpty()&&!result.owner.isEmpty())){
+            Feedback.record(Feedback.Operation.WEB,new java.io.IOException("请重新确认网页账号"));
+            Toast.makeText(host,auto?"请手动刷新并确认网页账号":"网页账号已变化，请先退出登录。已保留本地数据。",Toast.LENGTH_LONG).show();
+            return;
+        }
+        new AlertDialog.Builder(host).setTitle("确认网页账号").setMessage(WebResult.CONFIRM)
+            .setNegativeButton("取消",null).setPositiveButton("是同一账号",(d,i)->apply.run()).show();
+    }
     static void openWeb(Context context){sync((MainActivity)context,null);}
     static void sync(MainActivity host,ScoreFilter filter){
         int school=school(host);
-        if(!CampusClient.isWeb(school))return;
+        if(!CampusClient.isWeb(school)||WeekRefresh.instance.busy)return;
+        WeekRefresh.fullSyncStarted();
+        int ticket=WeekRefresh.instance.generation;
         new Thread(()->{
             try{
                 WebResult result=HualiWeb.login("all",school);
                 boolean schedule=!result.main.isEmpty();
                 ScheduleParser.KbResult kb=schedule?ScheduleParser.parseKbHtml(result.html):null;
                 List<WeekInfo> weeks=schedule?ScheduleParser.extractWeeks(result.main):null;
-                String snapshot=result.grades.isEmpty()?null:new ScoreSnapshot(System.currentTimeMillis(),result.grades).encode("web:"+IDS[school]);
+                String marker=result.owner.isEmpty()?prefs(host).getString("webOwner",""):result.owner;
+                ScoreSnapshot grades=result.grades.isEmpty()?ScoreSnapshot.read(owner(prefs(host)),prefs(host).getString("grades.v1",null))
+                    :new ScoreSnapshot(System.currentTimeMillis(),result.grades);
+                String snapshot=grades==null?null:grades.encode("web:"+IDS[school]+marker);
                 host.runOnUiThread(()->{
                     if(host.isFinishing()||host.isDestroyed()||school!=school(host))return;
-                    if(snapshot!=null)prefs(host).edit().putString("grades.v1",snapshot).apply();
-                    if(schedule){
-                        Store db=new Store(host);
-                        db.saveWeeks(weeks);db.setSemesterStart(weeks.get(0).date);
-                        db.setXnxq(ScheduleParser.extractXnxq(result.main));
-                        db.saveKbMeta(kb.rows,kb.remark);db.saveCourses(kb.courses);
-                        db.setLastSync(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.CHINA).format(new Date()));
-                    }
-                    Toast.makeText(host,result.summary(),Toast.LENGTH_LONG).show();
-                    host.getIntent().putExtra("showImportedGrades",filter!=null||!schedule);
-                    host.recreate();
+                    if(ticket!=WeekRefresh.instance.generation)return;
+                    confirmOwner(host,result,false,()->{
+                        if(ticket!=WeekRefresh.instance.generation||host.isDestroyed())return;
+                        SharedPreferences.Editor session=prefs(host).edit().putString("webOwner",marker);
+                        if(snapshot!=null)session.putString("grades.v1",snapshot);
+                        session.apply();
+                        if(schedule){
+                            Store db=new Store(host);
+                            db.saveWeeks(weeks);db.setSemesterStart(weeks.get(0).date);
+                            db.setXnxq(ScheduleParser.extractXnxq(result.main));
+                            db.saveKbMeta(kb.rows,kb.remark);db.saveCourses(kb.courses);
+                            db.setLastSync(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.CHINA).format(new Date()));
+                        }
+                        String message=result.summary();
+                        if(result.incomplete()){
+                            Feedback.record(Feedback.Operation.WEB,new java.io.IOException("未读取到完整课表和成绩"));
+                            message+="，可在问题反馈查看日志";
+                        }
+                        if(schedule)try{ReminderScheduler.scheduleAll(host);}catch(RuntimeException e){message+="，请重新设置提醒";}
+                        Toast.makeText(host,message,Toast.LENGTH_LONG).show();
+                        host.getIntent().putExtra("showImportedGrades",filter!=null||!schedule);
+                        host.recreate();
+                    });
                 });
             }catch(Exception failure){
                 UpdateCheck.failure(host,Feedback.Operation.WEB,failure);
@@ -61,7 +90,7 @@ public final class Schools {
         b.setOnClickListener(v->openWeb(ui.a));return b;
     }
     static String owner(SharedPreferences p){
-        if(CampusClient.isWeb(selected(p)))return "web:"+IDS[selected(p)];
+        if(CampusClient.isWeb(selected(p)))return "web:"+IDS[selected(p)]+p.getString("webOwner","");
         return p.getBoolean("portalImported",false)?p.getString("portalProfile",""):p.getString("account","");
     }
     static void install(Shell ui,LinearLayout panel){
@@ -91,6 +120,7 @@ public final class Schools {
                 AccountPanel.begin(null);
                 WeekRefresh.fullSyncStarted();
                 SharedPreferences.Editor edit=p.edit().putString("school",IDS[index]);
+                Feedback.clear();edit.remove("webOwner");
                 if(portal)clearWebSession();
                 edit.remove("portalProfile").remove("portalImported");
                 for(String key:new String[]{"lastSync","semesterStart","sjms","xnxq","weeks","courses","kb_rows","kb_remark"})edit.remove(key);
@@ -111,7 +141,7 @@ public final class Schools {
             panel.addView(b,3,new LinearLayout.LayoutParams(-1,-2));
         }
         if(web(host)){
-            hint.setText(CampusClient.WEBVPN_HINT);
+            hint.setText(CampusClient.WEBVPN_HINT+" 将保留网页会话以便刷新。换账号请先退出登录。");
             panel.getChildAt(panel.indexOfChild(host.btnSync)+1).setVisibility(View.GONE);
             host.btnSync.setVisibility(View.GONE);
             panel.addView(webButton(ui),3,new LinearLayout.LayoutParams(-1,-2));

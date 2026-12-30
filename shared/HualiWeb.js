@@ -109,6 +109,10 @@
     if (direct ? location.protocol!=="https:" || !(school===0?location.hostname==="www.hltz.net":school===1?location.hostname.endsWith(".hstc.edu.cn"):
             ["jwc.gzdhxy.com","10.10.0.122"].includes(location.hostname)) : vpn ? location.protocol!=="https:" || !location.hostname.endsWith(suffix) :
               location.origin !== "https://www.hltz.net") return false;
+    const weekly=vpn&&/^\d{4}-\d{2}-\d{2}$/.test(task);
+    let owner="";
+    // Only use a single, explicitly labelled student number. Never inspect form values.
+    const tagged=value=>owner&&/^(ok|cf):/.test(value)?value+"#"+owner:value;
     let root = "/hlzy_jsxsd/", gradeTable;
     if (vpn||direct) {
         if (window.__classflowResult && window.__classflowResult.value==="wait") return true;
@@ -126,6 +130,16 @@
                 return false;
             }
         }
+        if(vpn){
+            const ids=new Set();
+            for(const doc of docs){
+                const re=/(?:^|\s)学号\s*[:：]\s*([A-Za-z0-9_-]{5,32})(?=\s|$)/g;
+                const text=doc.body&&doc.body.innerText||"";
+                let match;
+                while((match=re.exec(text)))ids.add(match[1]);
+            }
+            if(ids.size===1)owner=Array.from(ids)[0];
+        }
         const detected=readTables(docs);
         if(detected){
             window.__classflowTablePortal=true;
@@ -134,7 +148,7 @@
                 const label=a.textContent.trim();
                 if(a.origin!==location.origin||a.pathname===location.pathname||a.hash)continue;
                 if((!detected.schedule&&/^(个人课表|学生课表|我的课表|学期课表|课表查询)$/.test(label))||
-                   (!detected.grades&&/^(学生成绩|我的成绩|成绩查询|个人成绩查询)$/.test(label)))links.push(a.href);
+                   (!weekly&&!detected.grades&&/^(学生成绩|我的成绩|成绩查询|个人成绩查询)$/.test(label)))links.push(a.href);
             }
             const signature=JSON.stringify([location.href,links,detected]);
             if(window.__classflowTried===signature)return false;
@@ -144,6 +158,7 @@
                 let result=detected;
                 const pages=docs.slice();
                 for(const url of Array.from(new Set(links)).slice(0,2)){
+                    if(weekly&&result.schedule)break;
                     try{
                         const r=await fetch(url,{credentials:"same-origin",mode:"same-origin",cache:"no-store"});
                         if(!r.ok||new URL(r.url).origin!==location.origin)continue;
@@ -156,8 +171,9 @@
                 if(!result.schedule&&!result.grades)return result.missingDate?"calendar":"tables";
                 if(!vpn)return task==="grades"?(result.grades?"ok:|"+result.grades:"tables"):
                     (result.schedule?"ok:"+result.schedule:result.missingDate?"calendar":"tables");
+                if(weekly)return result.schedule?"ok:"+result.schedule+"|":"tables";
                 return "cf:"+(result.schedule||"|")+"|"+result.grades;
-            })().then(v=>state.value=v,()=>state.value="tables");
+            })().then(v=>state.value=tagged(v),()=>state.value="tables");
             return true;
         }
         if(direct)return false;
@@ -236,6 +252,10 @@
     // Keep both requests in this authenticated document. Some portals use
     // server-side navigation state, so finish the schedule before querying grades.
     async function combined(){
+        if(weekly){
+            if(!root)throw Error();
+            return (await run(task))+"|";
+        }
         let schedule="", grades="";
         if(root){
             try{schedule=await run("all");}catch(_){}
@@ -245,6 +265,6 @@
         if(!schedule&&!grades)throw Error();
         return (schedule||"ok:|")+"|"+grades;
     }
-    (vpn?combined():run(task)).then(value=>state.value=value,()=>state.value="retry");
+    (vpn?combined():run(task)).then(value=>state.value=tagged(value),()=>state.value="retry");
     return true;
 })

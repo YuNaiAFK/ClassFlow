@@ -62,6 +62,10 @@ class HualiTest {
             assert tables.grades.getFirst().score.equals("88")&&tables.grades.getFirst().gpa.equals("3.5");
             assert ScheduleParser.extractWeeks(tables.main).getFirst().date.equals("2026-09-07");
         }
+        WebResult marked=new WebResult(data+"|"+grades+"#TEST0001","both");
+        assert marked.sameOwner("TEST0001")&&!marked.sameOwner("TEST0002")&&!marked.incomplete();
+        WebResult weekly=new WebResult(data+"|#TEST0001","weekly");
+        assert weekly.sameOwner(marked.owner)&&weekly.grades.isEmpty()&&!weekly.main.isEmpty();
         WebResult both=new WebResult(data+"|"+grades,"both");
         assert both.html.equals(kb)&&both.grades.getFirst().score.equals("90");
         assert new WebResult(data+"|","both").grades.isEmpty();
