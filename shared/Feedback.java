@@ -12,6 +12,37 @@ final class Feedback {
         final String label;
         Operation(String label){this.label=label;}
     }
+    // Windows sends 14000 + stage * 1000 + reason as a process exit code.
+    // No URL, server response, exception message or platform diagnostic is accepted.
+    static final class PageFailure extends java.io.IOException {
+        static final int INIT=0, VPN=1, ACADEMIC=2, AUTH=3, DIRECT=4;
+        static final int UNKNOWN=0, START=1, BLOCK=2, DNS=3, TIMEOUT=4, TLS=5,
+            CONNECT=6, LOST=7, REDIRECT=8, PROXY=9, RESPONSE=10, SCHEME=11, AUTH_REQUIRED=12;
+        private static final String[] STAGES={"组件启动","WebVPN","教务页面","统一认证","教务直连"};
+        private static final String[] REASONS={"原因未识别","内置浏览器启动失败","跨站跳转被拦截","域名解析失败",
+            "连接超时","证书或安全连接失败","无法建立连接","网络中断","网页跳转失败","代理认证失败",
+            "服务器响应异常","不支持的网址协议","需要身份验证"};
+        final String code;
+        PageFailure(int stage,int reason){
+            super(describe(stage,reason));
+            code="E14-"+subcode(reason)+" "+getMessage();
+        }
+        private static String subcode(int reason){
+            if(reason>=400&&reason<=599)return "HTTP";
+            if(reason<0||reason>=REASONS.length)return "00";
+            return (reason<10?"0":"")+reason;
+        }
+        private static String describe(int stage,int reason){
+            String where=stage>=0&&stage<STAGES.length?STAGES[stage]:"网页加载";
+            String why=reason>=400&&reason<=599?"HTTP "+reason:
+                REASONS[reason>=0&&reason<REASONS.length?reason:UNKNOWN];
+            return where+" · "+why;
+        }
+        static PageFailure fromExit(int status){
+            if(status<14000||status>=19000)return new PageFailure(-1,UNKNOWN);
+            return new PageFailure((status-14000)/1000,status%1000);
+        }
+    }
     // Only fixed values cross the reporting boundary. Never keep the throwable.
     static final class Log {
         final Operation operation;
@@ -32,7 +63,8 @@ final class Feedback {
         String msg=error.getMessage();
         if("已取消网页登录，保留原数据".equals(msg)||error instanceof java.util.concurrent.CancellationException)return null;
         String code;
-        if("网页加载失败".equals(msg))code="E14 网页加载失败";
+        if(error instanceof PageFailure)code=((PageFailure)error).code;
+        else if("网页加载失败".equals(msg))code=new PageFailure(-1,0).code;
         else if(error instanceof java.net.SocketTimeoutException)code="E01 网络超时";
         else if(error instanceof javax.net.ssl.SSLException)code="E02 安全连接失败";
         else if(error instanceof java.net.UnknownHostException)code="E03 域名解析失败";
@@ -43,7 +75,7 @@ final class Feedback {
         else if("未读取到完整课表和成绩".equals(msg))code="E11 网页同步不完整";
         else if("请重新确认网页账号".equals(msg))code="E12 网页账号待确认";
         else if(msg!=null && (msg.contains("验证码")||msg.contains("需要网页验证")))code="E13 需要网页验证";
-        else if(msg!=null && msg.startsWith("无法连接"))code="E14 教务系统连接失败";
+        else if(msg!=null && msg.startsWith("无法连接"))code=new PageFailure(PageFailure.DIRECT,PageFailure.CONNECT).code;
         else if(error instanceof IllegalArgumentException || (msg!=null &&
             (msg.startsWith("未识别到")||msg.startsWith("未能读取")||msg.startsWith("网页数据不完整"))))code="E07 数据格式不匹配";
         else if(error instanceof java.io.IOException)code="E08 请求未完成";

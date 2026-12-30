@@ -363,7 +363,7 @@ public class DesktopApp extends JFrame {
         report(null);
     }
     void report(Feedback.Log log){
-        String version="Windows 1.1.13";
+        String version="Windows 1.1.14";
         String link=log==null?Feedback.link(version):log.link(version);
         String notice=log==null?Feedback.NOTICE:log.preview(version)+Feedback.HELP;
         String[] choices={"写邮件",log==null?"复制邮箱":"复制日志","取消"};
@@ -499,7 +499,7 @@ public class DesktopApp extends JFrame {
         report.add(button("问题反馈",true,this::feedback),"East");
         JPanel middle=panel(new BorderLayout());middle.add(report,"North");page.add(middle);
         JPanel notes=panel(new GridLayout(0,1,5,8));pad(notes,20,0);
-        notes.add(text("课表通   /   Windows  1.1.13",16,ink));
+        notes.add(text("课表通   /   Windows  1.1.14",16,ink));
         notes.add(text("勾选记住登录后，密码由当前 Windows 用户加密保存。退出登录可清除。",14,muted));
         notes.add(text("最小化后仍可提醒，关闭窗口即退出。所有学校均支持上课提醒和降雨提醒。",14,muted));
         page.add(notes,"South");
@@ -559,9 +559,9 @@ public class DesktopApp extends JFrame {
                 campus.setEnabled(false);
                 child.onExit().thenAccept(p->SwingUtilities.invokeLater(()->{
                     campus.setEnabled(true);
-                    if(p.exitValue()!=0)message("请检查 Microsoft Edge WebView2 运行时。");
+                    if(p.exitValue()!=0)report(Feedback.record(Feedback.Operation.WEB,DesktopWeb.failure(p.exitValue())));
                 }));
-            }catch(IOException ex){message(ex.getMessage());}
+            }catch(IOException ex){report(Feedback.record(Feedback.Operation.WEB,ex));}
         });
         remember=new JCheckBox("记住登录，允许自动刷新（仅限个人电脑）");footer.add(remember);footer.add(hint,"North");footer.add(campus,"South");login.add(footer,"South");
         Runnable update=()->{
@@ -641,7 +641,8 @@ public class DesktopApp extends JFrame {
                 if(vpn){
                     try{web=result=DesktopWeb.portal(index,partial?date:"",auto,home,vpnHome,firstSite||viaGateway);}
                     catch(IOException failure){
-                        if(firstSite)DesktopWeb.logout(index);
+                        if(firstSite)try{DesktopWeb.logout(index);}
+                        catch(IOException cleanup){Feedback.record(Feedback.Operation.WEB,cleanup);}
                         throw failure;
                     }
                     if(partial&&web.main.isEmpty())throw new IOException("未识别到课表");

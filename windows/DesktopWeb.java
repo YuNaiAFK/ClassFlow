@@ -1,6 +1,7 @@
 package com.hltz.classreminder;
 
 import java.nio.file.*;
+import com.hltz.classreminder.Feedback.PageFailure;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 
@@ -8,8 +9,14 @@ final class DesktopWeb {
     private static Process start(String task)throws IOException{
         Path root=Path.of(System.getProperty("jpackage.app-path","课表通.exe")).toAbsolutePath().getParent();
         Path helper=root.resolve("web/HualiWeb.exe");
-        if(!Files.isRegularFile(helper))throw new IOException("内置登录组件缺失，请重新运行单文件版");
-        return new ProcessBuilder(helper.toString(),task).directory(helper.getParent().toFile()).start();
+        try{return new ProcessBuilder(helper.toString(),task).directory(helper.getParent().toFile()).start();}
+        catch(IOException|SecurityException unavailable){throw new PageFailure(PageFailure.INIT,PageFailure.START);}
+    }
+    static IOException failure(int status){
+        if(status==6)return new IOException("网页验证超时，请重试");
+        if(status==12)return new IOException("请重新确认网页账号");
+        if(status==2)return new PageFailure(PageFailure.INIT,PageFailure.START);
+        return PageFailure.fromExit(status);
     }
     static Process hanshan()throws IOException{return start("hstc");}
     static WebResult login(boolean grades)throws IOException{
@@ -62,8 +69,8 @@ final class DesktopWeb {
                 WebResult result=new WebResult(data,task);
                 retain(p);kept=true;return result;
             }
-            if(p.waitFor()==3)throw new IOException("网页加载失败");
-            if(p.exitValue()!=0)throw new IOException("内置登录无法启动，请检查 Microsoft Edge WebView2 运行时");
+            int status=p.waitFor();
+            if(status!=0)throw failure(status);
             return new WebResult(data,task);
         }catch(InterruptedException e){
             Thread.currentThread().interrupt();throw new IOException("网页登录已中止");

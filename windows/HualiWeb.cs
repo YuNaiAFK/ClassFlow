@@ -22,7 +22,7 @@ sealed class HualiWeb : Form {
     bool Partial {get{return coursePart!=""||scorePart!="";}}
     bool parked;
     async void Deliver(string data){
-        pageError=false;
+        pageError=0;
         if(school>=3){
             parked=true;generation++;scan.Stop();deadline.Stop();Hide();
             web.CoreWebView2.Navigate("about:blank");
@@ -53,7 +53,39 @@ sealed class HualiWeb : Form {
     }
     void EnterSite(){entered=true;web.CoreWebView2.Navigate(site.AbsoluteUri);}
     void EnterVpn(){entered=false;usedGateway=true;web.CoreWebView2.Navigate(vpn.AbsoluteUri);}
-    bool pageError;
+    // Process exit codes only: 14000 + phase * 1000 + fixed reason (see Feedback.PageFailure).
+    int pageError,phase=2;
+    ulong navigation;
+    int Phase(Uri u){
+        if(System.Text.RegularExpressions.Regex.IsMatch(u.Host,@"^(sso|cas|auth|authserver|ids|idp)\."))return 3;
+        if(GatewayPage(u)||(site==null&&school>=3&&System.Text.RegularExpressions.Regex.IsMatch(u.Host,@"^(webvpn|vpn)[0-9]*\.")))return 1;
+        return 2;
+    }
+    static int Category(CoreWebView2WebErrorStatus error){
+        switch(error){
+            case CoreWebView2WebErrorStatus.HostNameNotResolved:return 3;
+            case CoreWebView2WebErrorStatus.Timeout:return 4;
+            case CoreWebView2WebErrorStatus.CertificateCommonNameIsIncorrect:
+            case CoreWebView2WebErrorStatus.CertificateExpired:
+            case CoreWebView2WebErrorStatus.ClientCertificateContainsErrors:
+            case CoreWebView2WebErrorStatus.CertificateRevoked:
+            case CoreWebView2WebErrorStatus.CertificateIsInvalid:return 5;
+            case CoreWebView2WebErrorStatus.ServerUnreachable:
+            case CoreWebView2WebErrorStatus.CannotConnect:return 6;
+            case CoreWebView2WebErrorStatus.ConnectionAborted:
+            case CoreWebView2WebErrorStatus.ConnectionReset:
+            case CoreWebView2WebErrorStatus.Disconnected:return 7;
+            case CoreWebView2WebErrorStatus.RedirectFailed:return 8;
+            case CoreWebView2WebErrorStatus.ValidProxyAuthenticationRequired:return 9;
+            case CoreWebView2WebErrorStatus.ErrorHttpInvalidServerResponse:return 10;
+            case CoreWebView2WebErrorStatus.ValidAuthenticationCredentialsRequired:return 12;
+            default:return 0;
+        }
+    }
+    void Block(string url){
+        pageError=14000+phase*1000+(url.StartsWith("https://",StringComparison.OrdinalIgnoreCase)?2:11);
+        hint.Text="已阻止不受信任的跳转，请检查入口网址。";
+    }
     string Guide {get{return site!=null&&site.Host=="www.hltz.net"?"请登录华立教务，验证后将自动同步课表和全部学期成绩。":site!=null?"请在校方网站自行登录，打开学期课表和成绩查询页。":VpnGuide;}}
     const string VpnGuide="① 登录 WebVPN   →   ② 登录教务系统   →   自动同步课表和成绩。若未跳转，请点开教务入口。";
     readonly Timer scan=new Timer{Interval=1500};
@@ -82,6 +114,7 @@ sealed class HualiWeb : Form {
         scan.Tick+=(s,e)=>{if(resume.Enabled)Continue(null,e);};
         FormClosed+=(s,e)=>scan.Dispose();
         this.task=task;
+        FormClosed+=(s,e)=>{if(pageError!=0&&Environment.ExitCode==0)Environment.ExitCode=pageError;};
         if(school==5&&task!="logout"){
             if(!Uri.TryCreate(Console.ReadLine(),UriKind.Absolute,out site)||site.Scheme!="https"||
                 site.UserInfo!=""||site.Query!=""||site.Fragment!="")throw new ArgumentException();
@@ -89,7 +122,6 @@ sealed class HualiWeb : Form {
             if(!String.IsNullOrEmpty(entry)&&(!Uri.TryCreate(entry,UriKind.Absolute,out vpn)||vpn.Scheme!="https"||
                 vpn.UserInfo!=""||vpn.Query!=""||vpn.Fragment!=""))throw new ArgumentException();
             usedGateway=Console.ReadLine()=="first"&&vpn!=null;
-            FormClosed+=(s,e)=>{if(pageError&&Environment.ExitCode==0)Environment.ExitCode=3;};
         }
         Text=site!=null?"课表通 · "+site.Authority:Tables?"课表通 · 乘方教务":Portal?(school==3?"东北石油大学":"合肥职业技术学院")+" · WebVPN":Hanshan?"智慧韩园 · 韩山师范学院统一身份认证":"课表通  ·  华立教务  |  www.hltz.net";
         Font=new Font("Microsoft YaHei UI",10);
@@ -111,7 +143,7 @@ sealed class HualiWeb : Form {
         web.Dock=DockStyle.Fill;Controls.Add(web);Controls.Add(bar);
         if(HiddenTask){
             ShowInTaskbar=false;Opacity=0;
-            deadline.Tick+=(s,e)=>{Environment.ExitCode=2;Close();};deadline.Start();
+            deadline.Tick+=(s,e)=>{Environment.ExitCode=pageError!=0?pageError:6;Close();};deadline.Start();
             FormClosed+=(s,e)=>deadline.Dispose();
         }
         Shown+=Init;
@@ -130,7 +162,9 @@ sealed class HualiWeb : Form {
             core.Settings.IsWebMessageEnabled=false;core.Settings.AreHostObjectsAllowed=false;
             core.NavigationStarting+=(s,e)=>{
                 if(parked){e.Cancel=e.Uri!="about:blank";return;}
-                if(!Trusted(e.Uri)){pageError=true;e.Cancel=true;hint.Text="已阻止跳转至校外站点。";return;}
+                navigation=e.NavigationId;
+                if(!Trusted(e.Uri)){Block(e.Uri);e.Cancel=true;return;}
+                pageError=0;phase=Phase(new Uri(e.Uri));
                 scan.Stop();generation++;resume.Enabled=false;
                 if(site!=null){
                     Uri current=new Uri(e.Uri);
@@ -142,21 +176,27 @@ sealed class HualiWeb : Form {
                 }
             };
             core.NavigationCompleted+=(s,e)=>{
-                if(parked)return;
-                resume.Enabled=e.IsSuccess && Trusted(core.Source);
-                pageError=!resume.Enabled||e.HttpStatusCode>=400;
-                if(pageError&&vpn!=null&&!usedGateway){EnterVpn();return;}
+                if(parked||e.NavigationId!=navigation)return;
+                if(!e.IsSuccess&&e.WebErrorStatus==CoreWebView2WebErrorStatus.OperationCanceled)return;
+                resume.Enabled=e.IsSuccess&&Trusted(core.Source)&&e.HttpStatusCode<400;
+                if(!resume.Enabled){
+                    int reason=e.HttpStatusCode>=400&&e.HttpStatusCode<=599?e.HttpStatusCode:Category(e.WebErrorStatus);
+                    pageError=14000+phase*1000+reason;
+                    if(vpn!=null&&!usedGateway){EnterVpn();return;}
+                    hint.Text="页面加载失败，请检查网络后重新加载。";return;
+                }
+                pageError=0;
                 if(resume.Enabled&&GatewayPage(web.Source)){hint.Text="完成 WebVPN 认证后若未跳转，请点击「进入教务」。";scan.Start();return;}
                 if(!Portal&&!Hanshan&&resume.Enabled){hint.Text="请完成华立教务登录，验证后将自动同步。";scan.Start();return;}
                 if(Portal&&resume.Enabled){hint.Text=task=="week"?"确认登录后仅刷新选中周，不更新成绩。":Partial?"请打开另一项或保存已读取项":Tables?"请登录并打开学期课表或成绩查询":Guide;scan.Start();return;}
                 hint.Text=resume.Enabled?Hanshan?"请用微信或智慧韩园 App 扫码。认证后可尝试打开教务系统，不会自动同步。":"请确认已用同一账号完成校方登录和验证码，再点击继续。":"页面加载失败，请检查网络后重新加载。";
             };
-            core.NewWindowRequested+=(s,e)=>{e.Handled=true;if(!parked&&Trusted(e.Uri))core.Navigate(e.Uri);};
+            core.NewWindowRequested+=(s,e)=>{e.Handled=true;if(parked)return;if(Trusted(e.Uri))core.Navigate(e.Uri);else Block(e.Uri);};
             core.DownloadStarting+=(s,e)=>e.Cancel=true;
             core.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
             core.Navigate(usedGateway?vpn.AbsoluteUri:StartUrl);
         }catch(Exception){
-            if(!IsDisposed){Environment.ExitCode=2;Close();}
+            if(!IsDisposed){Environment.ExitCode=14001;Close();}
         }
     }
     async void Continue(object sender,EventArgs args){
@@ -187,7 +227,7 @@ sealed class HualiWeb : Form {
                 if(result=="\"wait\"")continue;
                 if(result=="\"identity\""){
                     coursePart=scorePart=marker="";
-                    if(HiddenTask){Environment.ExitCode=2;Close();return;}
+                    if(HiddenTask){Environment.ExitCode=12;Close();return;}
                     message="检测到多个学号，已停止合并。请重新登录并确认账号。";resume.Text="重试";break;
                 }
                 if(result=="\"calendar\"")message="请打开含第一周日期的学期课表";

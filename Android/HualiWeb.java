@@ -1,6 +1,7 @@
 package com.hltz.classreminder;
 
 import android.app.*;
+import com.hltz.classreminder.Feedback.PageFailure;
 import android.net.Uri;
 import android.os.*;
 import android.view.*;
@@ -29,7 +30,37 @@ final class HualiWeb {
     private void enterSite(){
         entered=true;web.loadUrl(site);
     }
-    private boolean failed;
+    private volatile PageFailure failure;
+    private int stage=PageFailure.ACADEMIC;
+    private int phase(String url){
+        String host=Uri.parse(url).getHost();
+        if(host!=null&&host.matches("(?i)(sso|cas|hscas|auth|authserver|ids|idp)[.].*"))return PageFailure.AUTH;
+        if(gatewayPage(url)||site==null&&school>=3&&host!=null&&host.matches("(?i)(webvpn|vpn)[0-9]*[.].*"))
+            return PageFailure.VPN;
+        return PageFailure.ACADEMIC;
+    }
+    private void problem(int reason){
+        if(done)return;
+        if(failure!=null&&(reason==PageFailure.UNKNOWN||reason==PageFailure.LOST))return;
+        failure=new PageFailure(stage,reason);
+        info.setText(failure.getMessage()+"，请检查后重试。");
+    }
+    private static int category(int error){
+        switch(error){
+            case WebViewClient.ERROR_HOST_LOOKUP:return PageFailure.DNS;
+            case WebViewClient.ERROR_TIMEOUT:return PageFailure.TIMEOUT;
+            case WebViewClient.ERROR_FAILED_SSL_HANDSHAKE:return PageFailure.TLS;
+            case WebViewClient.ERROR_CONNECT:return PageFailure.CONNECT;
+            case WebViewClient.ERROR_IO:return PageFailure.LOST;
+            case WebViewClient.ERROR_REDIRECT_LOOP:return PageFailure.REDIRECT;
+            case WebViewClient.ERROR_PROXY_AUTHENTICATION:return PageFailure.PROXY;
+            case WebViewClient.ERROR_BAD_URL:
+            case WebViewClient.ERROR_UNSUPPORTED_SCHEME:return PageFailure.SCHEME;
+            case WebViewClient.ERROR_AUTHENTICATION:
+            case WebViewClient.ERROR_UNSUPPORTED_AUTH_SCHEME:return PageFailure.AUTH_REQUIRED;
+            default:return PageFailure.UNKNOWN;
+        }
+    }
     private String coursePart="",scorePart="",marker="";
     private boolean background;
     private boolean preset(){return school==0&&!portal()&&!hanshan();}
@@ -67,14 +98,18 @@ final class HualiWeb {
         if(!task.matches("all|grades|[0-9]{4}-[0-9]{2}-[0-9]{2}"))throw new IOException("周次日期无效");
         HualiWeb flow=new HualiWeb(task);flow.school=school;flow.tableHome=home;flow.background=background;flow.preferGateway=preferGateway;
         UI.post(()->{
-            try{flow.show();}catch(Exception ex){flow.failed=true;flow.close();}
+            try{flow.show();}catch(Exception ex){flow.failure=new PageFailure(PageFailure.INIT,PageFailure.START);flow.close();}
         });
         try{
-            if(!flow.closed.await(flow.silent()?25:600,TimeUnit.SECONDS))throw new IOException("网页验证超时，请重试");
+            if(!flow.closed.await(flow.silent()?25:600,TimeUnit.SECONDS)){
+                PageFailure reason=flow.failure;
+                if(reason!=null)throw reason;
+                throw new IOException("网页验证超时，请重试");
+            }
         }catch(InterruptedException e){
             Thread.currentThread().interrupt();throw new IOException("网页登录已中止");
         }finally{UI.post(flow::close);}
-        if(flow.failed&&flow.data==null)throw new IOException("网页加载失败");
+        if(flow.failure!=null&&flow.data==null)throw flow.failure;
         if(background&&flow.data==null)throw new IOException("请重新确认网页账号");
         WebResult result=new WebResult(flow.data,CampusClient.isWeb(school)?(task.equals("all")?"both":"weekly"):
             flow.preset()&&task.equals("all")?"both":task);
@@ -89,7 +124,7 @@ final class HualiWeb {
     static void hanshan(MainActivity a){
         HualiWeb login=new HualiWeb("hstc");
         try{login.show();}catch(Exception e){
-            login.close();Toast.makeText(a,"请检查系统 WebView 是否可用",Toast.LENGTH_LONG).show();
+            login.close();UpdateCheck.failure(a,Feedback.Operation.WEB,new PageFailure(PageFailure.INIT,PageFailure.START));
         }
     }
     private boolean trusted(String url){
@@ -163,11 +198,12 @@ final class HualiWeb {
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
                 if(!r.isForMainFrame()||trusted(r.getUrl().toString()))return false;
-                failed=true;info.setText("已阻止跨站跳转，请确认教务网址。");return true;
+                problem("https".equals(r.getUrl().getScheme())?PageFailure.BLOCK:PageFailure.SCHEME);return true;
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
                 generation++;resume.setEnabled(false);
-                if(!trusted(url)){v.stopLoading();info.setText("已阻止跳转至校外站点");return;}
+                if(!trusted(url)){v.stopLoading();problem(PageFailure.BLOCK);return;}
+                failure=null;stage=phase(url);
                 if(site!=null){
                     title.setText("https://"+Uri.parse(url).getAuthority());
                     boolean gateway=gatewayPage(url);
@@ -180,20 +216,25 @@ final class HualiWeb {
                 info.setText(partial()?"请打开另一项，或保存已读取的数据":tableHome!=null?"请登录乘方并打开学期课表或成绩查询":CampusClient.isWeb(school)&&!task.equals("all")?"确认登录后仅刷新选中周，不更新成绩。":site!=null?"请在校方网站登录后打开课表和成绩页":portal()?CampusClient.WEBVPN_HINT:hanshan()?"可用微信或智慧韩园 App 扫码，也可选账号或短信登录。验证后可尝试打开教务系统。":"请用同一账号完成校方登录，验证后将自动同步。");
             }
             @Override public void onPageFinished(WebView v,String url){
+                if(failure!=null)return;
                 resume.setEnabled(trusted(url));
                 if(huali&&trusted(url))v.evaluateJavascript("(function(){let m=document.querySelector('meta[name=viewport]')||document.head.appendChild(document.createElement('meta'));m.name='viewport';m.content='width=1440,user-scalable=yes,maximum-scale=5';})()",null);
                 if((portal()||preset())&&trusted(url))scan(generation);
             }
             @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse response){
-                if(site!=null&&r.isForMainFrame()&&response.getStatusCode()>=400){
-                    failed=true;info.setText("教务网页访问失败，请确认网址或重载。");
+                if(r.isForMainFrame()&&response.getStatusCode()>=400){
+                    problem(response.getStatusCode()<=599?response.getStatusCode():PageFailure.RESPONSE);
                 }
+            }
+            @Override public void onReceivedSslError(WebView v,SslErrorHandler handler,android.net.http.SslError error){
+                handler.cancel();
+                if(error.getUrl()!=null&&error.getUrl().equals(v.getUrl()))problem(PageFailure.TLS);
             }
             @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){
                 if(r.isForMainFrame()&&!usedGateway&&!vpnHome.isEmpty()){
                     usedGateway=true;v.loadUrl(vpnHome);return;
                 }
-                if(r.isForMainFrame()){failed=true;info.setText("加载失败，请检查网络后重载。");}
+                if(r.isForMainFrame())problem(category(e.getErrorCode()));
             }
         });
         dialog.setContentView(root);
@@ -265,6 +306,8 @@ final class HualiWeb {
         done=true;
         try{
             if(dialog!=null && dialog.isShowing())dialog.dismiss();
+            if(hanshan()&&failure!=null&&dialog!=null&&dialog.getOwnerActivity()!=null)
+                UpdateCheck.failure(dialog.getOwnerActivity(),Feedback.Operation.WEB,failure);
             if(web!=null){
                 if(web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);
                 boolean abandoned=site!=null&&data==null&&!AccountPanel.signedIn(Schools.prefs(web.getContext()));

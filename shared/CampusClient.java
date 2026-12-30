@@ -176,6 +176,7 @@ public class CampusClient {
                 c.setConnectTimeout(8000);c.setReadTimeout(10000);c.setUseCaches(false);
                 int code=c.getResponseCode();
                 String location=c.getHeaderField("Location");
+                if(code>=400&&code<=599)throw new Feedback.PageFailure(Feedback.PageFailure.DIRECT,code);
                 if(code==200)throw new IOException("东华入口未跳转到 HTTPS 登录页，未提交密码");
                 if(code<300 || code>=400 || location==null)
                     throw new IOException("东华教务返回 HTTP "+code+"，请确认已连接校园网");
@@ -210,6 +211,7 @@ public class CampusClient {
                     url=new URL(url,c.getHeaderField("Location"));
                     body=null;ref=null;continue;
                 }
+                if(code>=400&&code<=599)throw new Feedback.PageFailure(Feedback.PageFailure.DIRECT,code);
                 if(code!=200)throw new IOException("教务系统返回 HTTP "+code);
                 page=url;
                 try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
@@ -229,8 +231,11 @@ public class CampusClient {
             secureHome=school==2?campusLogin():entry;
             html=request(secureHome,null,null);
         }
-        catch(javax.net.ssl.SSLException | ConnectException | SocketTimeoutException e){
-            throw new IOException(school==0?"无法连接华立教务，未提交密码":school==2?"无法连接东华教务，请检查校园网和安全连接。未提交密码":"无法安全连接韩师教务，未提交密码");
+        catch(javax.net.ssl.SSLException | ConnectException | SocketTimeoutException | UnknownHostException e){
+            int reason=e instanceof javax.net.ssl.SSLException?Feedback.PageFailure.TLS:
+                e instanceof SocketTimeoutException?Feedback.PageFailure.TIMEOUT:
+                e instanceof UnknownHostException?Feedback.PageFailure.DNS:Feedback.PageFailure.CONNECT;
+            throw new Feedback.PageFailure(Feedback.PageFailure.DIRECT,reason);
         }
         if(isTablePortal(html)){
             check(secureHome,page);

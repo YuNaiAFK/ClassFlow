@@ -4,8 +4,8 @@
 
 | 平台 | 下載正式版 | 安裝方式 |
 | --- | --- | --- |
-| Android 7.0 以上 | [v4.2.22 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.22/ClassFlow-4.2.22.apk) | 開啟 APK，依系統提示安裝。 |
-| Windows x64 | [v1.1.13 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.13/ClassFlow-Windows-1.1.13-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
+| Android 7.0 以上 | [v4.2.23 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.23/ClassFlow-4.2.23.apk) | 開啟 APK，依系統提示安裝。 |
+| Windows x64 | [v1.1.14 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.14/ClassFlow-Windows-1.1.14-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
 
 [介面預覽](#介面預覽) · [支援學校](#支援學校) · [第一次使用](#第一次使用) · [常見問題](#常見問題) · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues) · [開發與建置](#開發與建置)
 
@@ -114,7 +114,7 @@ Android 4.2.14、Windows 1.1.6 起，程式會依登入頁標示、網址和表�
 
 ### 如何回報問題？
 
-登入或同步失敗時，可在「问题反馈」選擇錯誤紀錄，預覽後可複製或開啟電子郵件草稿。紀錄僅包含平台、版本、操作類型與錯誤代碼及分類。列表中的時間只在本機顯示，不會附在回報內容中。最近 10 筆只保留在記憶體中，登出或結束程式後即清除。若要提供更多背景，請改用一般回報：
+登入或同步失敗時，可在「问题反馈」選擇錯誤紀錄，預覽後可複製或開啟電子郵件草稿。紀錄僅包含平台、版本、操作類型與錯誤代碼及分類。E14 另標明出錯階段（元件啟動、WebVPN、統一認證、教務頁面或直接連線）與原因，例如 DNS 解析失敗、憑證錯誤或 HTTP 403。紀錄不含校名、網址、帳密、Cookie、網頁內容或原始例外訊息。列表中的時間只在本機顯示，不會附在回報內容中。最近 10 筆只保留在記憶體中，登出或結束程式後即清除。若要提供更多背景，請改用一般回報：
 
 在 Android「设置」或 Windows「偏好设置」點選「问题反馈」，選擇「写邮件」，或直接寄信至 [Shiroko9008@dhqz.edu.eu.org](mailto:Shiroko9008@dhqz.edu.eu.org)。請提供**學校名稱、課表網站登入前的網址**、平台與版本、操作步驟及錯誤訊息。
 
