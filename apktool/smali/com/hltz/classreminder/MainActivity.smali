@@ -679,6 +679,10 @@
 
     .line 136
     move-object/from16 v0, p0
+    iget-object v1, v0, Lcom/hltz/classreminder/MainActivity;->dayVisible:[Z
+    invoke-static {v0, v1}, Lcom/hltz/classreminder/Shell;->restoreWeekdays(Landroid/app/Activity;[Z)Z
+    move-result v1
+    iput-boolean v1, v0, Lcom/hltz/classreminder/MainActivity;->weekOnly:Z
 
     new-instance v1, Landroid/widget/ScrollView;
 
@@ -2099,31 +2103,31 @@
     invoke-virtual {v2, v3, v4}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
     .line 405
-    new-instance v4, Landroid/widget/CheckBox;
+    new-instance v4, Landroid/widget/Switch;
 
-    invoke-direct {v4, v0}, Landroid/widget/CheckBox;-><init>(Landroid/content/Context;)V
+    invoke-direct {v4, v0}, Landroid/widget/Switch;-><init>(Landroid/content/Context;)V
 
     .line 406
     const-string v6, "\u5468\u4e00\u81f3\u5468\u4e94"
 
-    invoke-virtual {v4, v6}, Landroid/widget/CheckBox;->setText(Ljava/lang/CharSequence;)V
+    invoke-virtual {v4, v6}, Landroid/widget/Switch;->setText(Ljava/lang/CharSequence;)V
 
     .line 407
     const/high16 v6, 0x41300000    # 11.0f
 
-    invoke-virtual {v4, v6}, Landroid/widget/CheckBox;->setTextSize(F)V
+    invoke-virtual {v4, v6}, Landroid/widget/Switch;->setTextSize(F)V
 
     .line 408
     invoke-direct {v0, v8, v11}, Lcom/hltz/classreminder/MainActivity;->c(Ljava/lang/String;Ljava/lang/String;)I
 
     move-result v6
 
-    invoke-virtual {v4, v6}, Landroid/widget/CheckBox;->setTextColor(I)V
+    invoke-virtual {v4, v6}, Landroid/widget/Switch;->setTextColor(I)V
 
     .line 409
     iget-boolean v6, v0, Lcom/hltz/classreminder/MainActivity;->weekOnly:Z
 
-    invoke-virtual {v4, v6}, Landroid/widget/CheckBox;->setChecked(Z)V
+    invoke-virtual {v4, v6}, Landroid/widget/Switch;->setChecked(Z)V
 
     .line 410
     invoke-virtual {v3, v4}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
@@ -2172,7 +2176,7 @@
 
     invoke-direct {v3, v0}, Lcom/hltz/classreminder/MainActivity$$ExternalSyntheticLambda3;-><init>(Lcom/hltz/classreminder/MainActivity;)V
 
-    invoke-virtual {v4, v3}, Landroid/widget/CheckBox;->setOnCheckedChangeListener(Landroid/widget/CompoundButton$OnCheckedChangeListener;)V
+    invoke-virtual {v4, v3}, Landroid/widget/Switch;->setOnCheckedChangeListener(Landroid/widget/CompoundButton$OnCheckedChangeListener;)V
 
     .line 431
     iget-boolean v3, v0, Lcom/hltz/classreminder/MainActivity;->weekOnly:Z
@@ -5686,6 +5690,7 @@
 
     .line 421
     iput-boolean p2, p0, Lcom/hltz/classreminder/MainActivity;->weekOnly:Z
+    invoke-static {p0, p2}, Lcom/hltz/classreminder/Shell;->saveWeekdays(Landroid/app/Activity;Z)V
 
     .line 422
     const/4 p1, 0x0
@@ -6105,6 +6110,7 @@
     .line 101
     return-void
 .end method
+
 
 
 

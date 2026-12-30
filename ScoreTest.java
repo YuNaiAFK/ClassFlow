@@ -27,7 +27,20 @@ class ScoreTest {
         assert filter.select(3).get(0).name.equals("体育");
         assert filter.select(0).size()==4;
         assert new ScoreTerms(Collections.emptyList()).select(0).isEmpty();
+        String grades="<table id='dataList'><tr><th>学期</th><th>课程名称</th><th>学分</th><th>绩点</th></tr>"
+            +"<tr><td>2</td><td>数学</td><td>3</td><td>4.0</td></tr>"
+            +"<tr><td>2</td><td>英语</td><td>1.5</td><td>3</td></tr>"
+            +"<tr><td>1</td><td>物理</td><td>1</td><td>0</td></tr>"
+            +"<tr><td>1</td><td>体育</td><td>2</td><td>--</td></tr>"
+            +"<tr><td>1</td><td>实验</td><td>-</td><td>4</td></tr></table>";
+        ScoreTerms byTerm=new ScoreTerms(ScoreParser.parse(grades));
+        ScoreStats all=new ScoreStats(byTerm.select(0)),second=new ScoreStats(byTerm.select(1)),first=new ScoreStats(byTerm.select(2));
+        assert all.average.equals("3.00") && all.credits.equals("7.5") && all.counted.equals("5.5");
+        assert second.average.equals("3.67") && second.credits.equals("4.5");
+        assert first.average.equals("0.00") && first.credits.equals("3");
+        assert new ScoreStats(byTerm.select(0)).average.equals("3.00");
+        assert new ScoreStats(Collections.emptyList()).average.equals("—");
+        assert new ScoreStats(result).average.equals("—") && new ScoreStats(result).credits.equals("3");
         System.out.println("Score tests passed");
     }
 }
-

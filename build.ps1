@@ -8,7 +8,7 @@ $t=Join-Path $env:TEMP ("ClassFlow-"+[guid]::NewGuid())
 New-Item -Type Directory -Force "$t/classes","$t/dex"|Out-Null
 $j="jadx/sources/com/hltz/classreminder"
 javac --release 8 -Xlint:-options -encoding UTF-8 -cp $lib -d "$t/api" "$j/Course.java" "$j/WeekInfo.java" "$j/ScheduleParser.java"
-javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$lib;$t/api" -d "$t/classes" Api.java Shell.java WeekData.java WeekRefresh.java Releases.java UpdateCheck.java ApkTransfer.java DownloadActivity.java UpdateProvider.java Score.java ScoreParser.java ScoreTerms.java ScoreFilter.java
+javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$lib;$t/api" -d "$t/classes" Api.java Shell.java WeekData.java WeekRefresh.java Releases.java UpdateCheck.java ApkTransfer.java DownloadActivity.java UpdateProvider.java Score.java ScoreParser.java ScoreTerms.java ScoreFilter.java ScoreStats.java
 javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$t/api;$t/classes" -d "$t/tests" WeekTest.java ScoreTest.java
 java -ea -cp "$t/api;$t/classes;$t/tests" com.hltz.classreminder.WeekTest
 java -ea -cp "$t/api;$t/classes;$t/tests" com.hltz.classreminder.ScoreTest
@@ -34,4 +34,3 @@ $secure=Get-Content "$dir\debug.dpapi"|ConvertTo-SecureString
 [Net.NetworkCredential]::new('', $secure).Password | java -jar "$b/lib/apksigner.jar" sign --ks $key --ks-pass stdin --out 课表通.apk "$t/align.apk"
 java -jar "$b/lib/apksigner.jar" verify --verbose 课表通.apk
 & "$b/zipalign.exe" -c 4 课表通.apk
-

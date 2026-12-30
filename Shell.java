@@ -161,6 +161,39 @@ public final class Shell {
     int fontSp;
     int scaled(int base){return Math.max(9,Math.round(base*fontSp/14f));}
 
+    public static boolean restoreWeekdays(Activity a,boolean[] days){
+        boolean weekdays=appearance(a).getBoolean("weekdaysOnly",false);
+        if(weekdays)days[5]=days[6]=false;
+        return weekdays;
+    }
+    public static void saveWeekdays(Activity a,boolean enabled){
+        appearance(a).edit().putBoolean("weekdaysOnly",enabled).apply();
+    }
+    View daySelector(LinearLayout groups){
+        LinearLayout strip=new LinearLayout(a);
+        int[][] states={{-android.R.attr.state_enabled},{android.R.attr.state_checked},{}};
+        int[] colors={dark?0xff96919e:0xff817b88,primary,ink};
+        for(int i=0;i<groups.getChildCount();i++){
+            LinearLayout group=(LinearLayout)groups.getChildAt(i);
+            while(group.getChildCount()>0){
+                CheckBox day=(CheckBox)group.getChildAt(0);
+                group.removeViewAt(0);
+                day.setButtonDrawable((Drawable)null);
+                day.setMinWidth(0);day.setMinimumWidth(0);
+                day.setPadding(0,0,0,0);day.setGravity(Gravity.CENTER);
+                day.setTextSize(13);day.setTextColor(new ColorStateList(states,colors));
+                StateListDrawable fill=new StateListDrawable();
+                fill.addState(states[0],shape(Color.TRANSPARENT,16));
+                fill.addState(states[1],shape(pill,16));
+                fill.addState(states[2],shape(surface,16));
+                InsetDrawable inset=new InsetDrawable(fill,dp(2),dp(6),dp(2),dp(6));
+                day.setBackground(new RippleDrawable(ColorStateList.valueOf((primary&0xffffff)|0x22000000),inset,null));
+                day.setPadding(0,0,0,0);
+                strip.addView(day,new LayoutParams(0,dp(48),1));
+            }
+        }
+        return strip;
+    }
     void styleSwitch(Switch toggle){
         toggle.setTextColor(ink);
         toggle.setTextSize(15);
@@ -287,10 +320,12 @@ public final class Shell {
         View scores=old.getChildAt(1);
         View weather=body.getChildAt(1), terms=body.getChildAt(2), tip=body.getChildAt(3);
         View grid=body.getChildAt(7), notes=body.getChildAt(9);
-        LinearLayout settings=(LinearLayout)body.getChildAt(8), filters=column();
+        LinearLayout settings=(LinearLayout)body.getChildAt(8);
         Switch weekend=(Switch)body.getChildAt(4);
-        body.removeView(weekend);
-        for(int i=0;i<2;i++){View item=body.getChildAt(4);body.removeView(item);filters.addView(item);}
+        View days=daySelector((LinearLayout)body.getChildAt(5));
+        LinearLayout options=(LinearLayout)body.getChildAt(6);
+        Switch weekdays=(Switch)options.getChildAt(0);
+        options.removeView(weekdays);
         body.removeAllViews();
         LinearLayout bar=new LinearLayout(a), nav=new LinearLayout(a);
         bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(20),0,dp(8),0);
@@ -307,18 +342,16 @@ public final class Shell {
         schedule.addView(weather);terms.setBackground(shape(pill,24));
         terms.setPadding(dp(14),dp(4),dp(6),dp(4));terms.setMinimumHeight(dp(48));
         schedule.addView(terms);schedule.addView(tip);
-        TextView toggle=new TextView(a);toggle.setTextColor(primary);toggle.setTextSize(14);
-        toggle.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);toggle.setPadding(0,0,dp(8),0);
-        toggle.setText("显示日期  ⌄");filters.setVisibility(GONE);
-        toggle.setOnClickListener(v->{boolean open=filters.getVisibility()!=VISIBLE;
-            filters.setVisibility(open?VISIBLE:GONE);toggle.setText(open?"收起日期  ⌃":"显示日期  ⌄");});
-        schedule.addView(toggle,-1,dp(44));schedule.addView(filters);
-        watchGrid((ViewGroup)grid);schedule.addView(grid);style(filters);style(settings);installAppearance(settings);installFontSize(settings,(ViewGroup)grid);
+        schedule.addView(days,-1,-2);
+        watchGrid((ViewGroup)grid);schedule.addView(grid);style(settings);installAppearance(settings);installFontSize(settings,(ViewGroup)grid);
         installAutoRefresh(settings);
         UpdateCheck.install(this,settings);
         styleSwitch(weekend);
         weekend.setText("周末自动切换到下一周课表");
         settings.addView(weekend,3,new LayoutParams(-1,-2));
+        styleSwitch(weekdays);
+        weekdays.setText("仅显示周一至周五");
+        settings.addView(weekdays,4,new LayoutParams(-1,-2));
         settings.setBackground(shape(bg,0));settings.setPadding(dp(6),0,dp(6),dp(16));
         type((TextView)notes,13,dark?0xffc9c5d0:0xff565360);notes.setPadding(0,dp(12),0,0);type((TextView)tip,14,primary);
         ((TextView)notes).setText("点按课程可查看详情。为保证提醒准时送达，请允许自启动并将电池策略设为「不限制」。");
@@ -338,4 +371,5 @@ public final class Shell {
         return root;
     }
 }
+
 
