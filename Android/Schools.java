@@ -40,37 +40,54 @@ public final class Schools {
         int school=school(host);
         if(!CampusClient.isWeb(school)||!PrivateStore.ready(host))return;
         if(WeekRefresh.instance.busy){Toast.makeText(host,"正在刷新课表，请稍后再试",Toast.LENGTH_SHORT).show();return;}
-        SharedPreferences saved=prefs(host);
-        if(school==CampusClient.CUSTOM&&!AccountPanel.signedIn(saved)){
-            EditText address=new EditText(host);
-            address.setSingleLine();address.setHint("https://jw.example.edu.cn/");
-            address.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
-            address.setText(saved.getString("siteHome",""));
-            AlertDialog dialog=new AlertDialog.Builder(host).setTitle("教务系统网址")
-                .setMessage("请使用登录前的网址，不含参数。仅在学校官网输入密码。将保留本机登录状态，退出登录可清除。")
-                .setView(address).setNegativeButton("取消",null).setPositiveButton("打开登录页",null).show();
-            dialog.getButton(-1).setOnClickListener(v->{
-                String home;
-                try{home=CampusClient.address(address.getText().toString());}
-                catch(IllegalArgumentException e){address.setError("请输入有效的 HTTPS 网址，不含参数或片段");return;}
-                boolean changed=!home.equals(saved.getString("siteHome",""));
-                if(!saved.edit().putString("siteHome",home).commit()){
-                    UpdateCheck.failure(host,Feedback.Operation.LOGIN,new java.io.IOException("本地保存失败"));return;
-                }
-                dialog.dismiss();
-                if(changed)clearWebSession();
-                begin(host,filter,school);
-            });
-            return;
+        if(school==CampusClient.CUSTOM&&!AccountPanel.signedIn(prefs(host))){
+            configure(host,filter);return;
         }
-        begin(host,filter,school);
+        begin(host,filter,school,false);
     }
-    private static void begin(MainActivity host,ScoreFilter filter,int school){
+    private static void configure(MainActivity host,ScoreFilter filter){
+        SharedPreferences saved=prefs(host);
+        boolean active=AccountPanel.signedIn(saved);
+        EditText address=new EditText(host);
+        address.setSingleLine();address.setHint("https://jw.example.edu.cn/");
+        address.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        address.setText(saved.getString("siteHome",""));
+        address.setEnabled(!active);
+        LinearLayout form=new LinearLayout(host);form.setOrientation(LinearLayout.VERTICAL);
+        int pad=(int)(22*host.getResources().getDisplayMetrics().density);
+        form.setPadding(pad,0,pad,0);form.addView(address);
+        CheckBox manual=new CheckBox(host);manual.setText("手动指定 WebVPN 网址");
+        EditText vpn=new EditText(host);vpn.setSingleLine();vpn.setHint("https://webvpn.example.edu.cn/");
+        vpn.setInputType(address.getInputType());vpn.setText(saved.getString("vpnHome",""));
+        manual.setChecked(vpn.length()>0);vpn.setVisibility(manual.isChecked()?View.VISIBLE:View.GONE);
+        manual.setOnCheckedChangeListener((b,on)->vpn.setVisibility(on?View.VISIBLE:View.GONE));
+        form.addView(manual);form.addView(vpn);
+        AlertDialog dialog=new AlertDialog.Builder(host).setTitle("教务系统网址")
+            .setMessage("默认自动识别校内 WebVPN。请填写登录前的 HTTPS 网址，不含参数。仅在校方网页登录。")
+            .setView(form).setNegativeButton("取消",null).setPositiveButton("打开登录页",null).show();
+        dialog.getButton(-1).setOnClickListener(v->{
+            String home;
+            try{home=CampusClient.address(address.getText().toString());}
+            catch(IllegalArgumentException e){address.setError("请输入有效的 HTTPS 网址，不含参数或片段");return;}
+            String entry;
+            try{entry=manual.isChecked()?CampusClient.address(vpn.getText().toString()):"";}
+            catch(IllegalArgumentException e){vpn.setError("请输入有效的 WebVPN HTTPS 网址");return;}
+            if(home.equals(entry)){vpn.setError("两个网址相同，请使用自动识别");return;}
+            boolean changed=!home.equals(saved.getString("siteHome",""));
+            if(!saved.edit().putString("siteHome",home).putString("vpnHome",entry).commit()){
+                UpdateCheck.failure(host,Feedback.Operation.LOGIN,new java.io.IOException("本地保存失败"));return;
+            }
+            dialog.dismiss();
+            if(changed)clearWebSession();
+            begin(host,filter,CampusClient.CUSTOM,!entry.isEmpty());
+        });
+    }
+    private static void begin(MainActivity host,ScoreFilter filter,int school,boolean preferGateway){
         WeekRefresh.fullSyncStarted();
         int ticket=WeekRefresh.instance.generation;
         new Thread(()->{
             try{
-                WebResult result=HualiWeb.login("all",school);
+                WebResult result=HualiWeb.request("all",school,null,false,preferGateway);
                 boolean schedule=!result.main.isEmpty();
                 ScheduleParser.KbResult kb=schedule?ScheduleParser.parseKbHtml(result.html):null;
                 List<WeekInfo> weeks=schedule?ScheduleParser.extractWeeks(result.main):null;
@@ -138,6 +155,10 @@ public final class Schools {
         picker.setMinimumHeight(ui.dp(48));
         picker.setText(NAMES[current]+(active?"":"  ▾"));
         panel.addView(picker,1,new LinearLayout.LayoutParams(-1,-2));
+        if(active&&current==CampusClient.CUSTOM){
+            picker.setText("教务网址与 WebVPN  ›");
+            picker.setOnClickListener(v->{if(!WeekRefresh.instance.busy)configure(host,null);});
+        }
         if(!active)picker.setOnClickListener(v->{
             if(!host.btnSync.isEnabled()){Toast.makeText(host,"请等待同步完成",Toast.LENGTH_SHORT).show();return;}
             new AlertDialog.Builder(host).setTitle("选择学校").setSingleChoiceItems(NAMES,current,(dialog,index)->{
@@ -147,7 +168,7 @@ public final class Schools {
                 AccountPanel.begin(null);
                 WeekRefresh.fullSyncStarted();
                 SharedPreferences.Editor edit=p.edit().putString("school",IDS[index]);
-                Feedback.clear();edit.remove("siteHome").remove("webOwner");
+                Feedback.clear();edit.remove("vpnHome").remove("siteHome").remove("webOwner");
                 if(portal)clearWebSession();
                 edit.remove("portalProfile").remove("portalImported");
                 for(String key:new String[]{"lastSync","semesterStart","sjms","xnxq","weeks","courses","kb_rows","kb_remark"})edit.remove(key);

@@ -12,7 +12,7 @@ import javax.crypto.*;
 public final class PrivateStore implements SharedPreferences {
     private static final String ALIAS="ClassFlow.local.v1", MIGRATED="localCipher.v1";
     private static final Set<String> FIELDS=new HashSet<>(Arrays.asList(
-        "account","password","siteHome","webOwner","portalProfile","qweather_key","courses","kb_remark","grades.v1"));
+        "account","password","siteHome","vpnHome","webOwner","portalProfile","qweather_key","courses","kb_remark","grades.v1"));
     private final SharedPreferences raw;
     private final Context app;
     private SecretKey key;

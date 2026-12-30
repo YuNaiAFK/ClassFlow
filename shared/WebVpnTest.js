@@ -46,4 +46,16 @@ async function test(school,task,fail){
     assert(requests[3].includes("cjcx_list"));
     console.log(location.hostname,task,fail||"both","passed");
 }
+function gatewayTest(){
+    const location=new URL("https://webvpn.example.edu.cn/portal");
+    const document={URL:location.href,body:{innerText:"登录成功 我的资源"},querySelector:()=>null,querySelectorAll:()=>[]};
+    const run=vm.runInNewContext(script,{document,window:{},location,URL});
+    assert.equal(run("all",5,false,"https://jw.example.edu.cn",true),false);
+    assert.equal(run("all",5,false,location.origin,true),"enter");
+    assert.equal(run("all",5,false,location.origin,false),false);
+    document.body.innerText="扫码登录";assert.equal(run("all",5,false,location.origin,true),false);
+    document.body.innerText="登录成功";document.querySelector=()=>true;
+    assert.equal(run("all",5,false,location.origin,true),false);
+}
+gatewayTest();
 Promise.all([3,4].flatMap(s=>[test(s,"week",""),...["all","grades"].flatMap(t=>["","loadkb","cjcx_list"].map(f=>test(s,t,f)))] )).catch(e=>{console.error(e);process.exitCode=1});

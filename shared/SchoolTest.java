@@ -35,6 +35,15 @@ public class SchoolTest {
         catch(IllegalArgumentException expected){}
         String site=CampusClient.address("JW.example.edu:10443/home");
         assert site.equals("https://jw.example.edu:10443/home");
+        String jw="https://jw.example.edu.cn/";
+        assert CampusClient.gateway(jw,"","https://webvpn.example.edu.cn/login?redirect=1");
+        assert CampusClient.gateway(jw,"","https://jw.webvpn.example.edu.cn/abc");
+        assert CampusClient.gateway(jw,"","https://cas.example.edu.cn/login");
+        assert CampusClient.gateway(jw,"https://vpn.external.test:8443/","https://vpn.external.test:8443/abc");
+        for(String bad:new String[]{"https://webvpn.other.edu.cn/","https://webvpn.example.edu.cn.fake.test/",
+                "http://vpn.example.edu.cn/","https://user@vpn.example.edu.cn","https://evil.example.edu.cn",
+                "https://webvpn.example.edu.cn:81/","https://webvpn.example.edu.cn@evil.test"})
+            assert !CampusClient.gateway(jw,"",bad);
         assert CampusClient.isWeb(5)&&CampusClient.sameSite(site,site+"?next=1");
         assert !CampusClient.sameSite(site,"https://jw.example.edu:10444/");
         assert !CampusClient.sameSite(site,"https://jw.example.edu.attacker.test:10443/");

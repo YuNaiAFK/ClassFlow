@@ -4,8 +4,8 @@
 
 | 平台 | 下載正式版 | 安裝方式 |
 | --- | --- | --- |
-| Android 7.0 以上 | [v4.2.21 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.21/ClassFlow-4.2.21.apk) | 開啟 APK，依系統提示安裝。 |
-| Windows x64 | [v1.1.12 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.12/ClassFlow-Windows-1.1.12-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
+| Android 7.0 以上 | [v4.2.22 · APK](https://github.com/YuNaiAFK/ClassFlow/releases/download/v4.2.22/ClassFlow-4.2.22.apk) | 開啟 APK，依系統提示安裝。 |
+| Windows x64 | [v1.1.13 · 單檔 EXE](https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.1.13/ClassFlow-Windows-1.1.13-x64.exe) | 按兩下即可執行，不必解壓縮或另裝 Java。 |
 
 [介面預覽](#介面預覽) · [支援學校](#支援學校) · [第一次使用](#第一次使用) · [常見問題](#常見問題) · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues) · [開發與建置](#開發與建置)
 
@@ -50,7 +50,9 @@ Android 4.2.14、Windows 1.1.6 起，程式會依登入頁標示、網址和表�
 
 ## 第一次使用
 
-新使用者預設可輸入教務系統的 HTTPS 網址（不含查詢參數及片段），在校方網頁自行登入，再開啟學期課表與成績頁。自訂網址僅允許同一網站與連接埠；若學校需跨站驗證，請改選已支援的學校。課表通不會代填或儲存自訂網站的密碼。網頁工作階段由本機瀏覽器元件管理，校方要求重新驗證時仍須登入。共用裝置使用完畢請登出。
+在「自定义教务网址」輸入登入前的 HTTPS 教務網址，不含查詢參數或片段。程式會辨識同校 edu.cn 網域下常見的 WebVPN 與校方認證入口。若需先進入 VPN，請勾選「手动指定 WebVPN 网址」，再填入校方公布的 HTTPS 入口。登入後也能從設定的「教务网址与 WebVPN」調整入口。
+
+首次使用雙網址時，在同一視窗完成 WebVPN 和教務系統認證。若校方未自動跳轉，請點選入口中的教務系統，或使用「教务」／「进入教务」。若學校只提供 VPN 代理連結，請將代理後的教務網址填入第一欄。系統會嘗試同步相容的課表與各學期成績。後續同步優先使用仍有效的登入狀態；若校方要求重新驗證，請依畫面指示操作。程式不會代填或儲存自訂網站的密碼。共用裝置使用完畢請登出。
 
 以下按鈕名稱沿用簡體中文介面。手機與電腦各自儲存資料，請在每部裝置上分別操作。
 

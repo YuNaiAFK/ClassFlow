@@ -1,7 +1,7 @@
 // WebVPN: observe same-origin academic pages after user authentication.
 // Huali: read the authenticated timetable before opening the grades module.
 // Use the browser's own session, never pass cookies or form values to native code.
-(function(task, school, tableLogin, site) {
+(function(task, school, tableLogin, site, gateway) {
     // Chengfang: use rendered academic tables, not guessed API paths.
     // Only transport mapped academic fields, never the source document.
     function readTables(docs){
@@ -242,6 +242,11 @@
                  (school===3&&location.hostname==="webvpn.nepu.edu.cn"&&a.origin==="https://jwgl.webvpn.nepu.edu.cn")));
         }
         if(!gradeTable&&!path){
+            // Never navigate away from an unfinished login or a verification screen.
+            if(custom&&gateway&&!link&&docs.some(d=>d.body&&
+                /安全退出|退出登录|注销登录|登录成功|认证成功|我的资源|资源列表/.test(d.body.innerText||"")&&
+                !d.querySelector('input[type=password],input[autocomplete="one-time-code"],input[name*="captcha"]')))
+                return "enter";
             if(link && !sessionStorage.getItem("classflow.entered")){
                 sessionStorage.setItem("classflow.entered","1");location.assign(link.href);
             }
@@ -273,9 +278,9 @@
         }
         return text;
     }
-    // Huali defaults to the current term even when it has no published marks.
+    // Some JSXSD installations default to the current term even with no published marks.
     // Use the school's term selector and keep one complete, normalized result.
-    async function hualiGrades(){
+    async function allTermGrades(){
         const parse=html=>new DOMParser().parseFromString(html,"text/html");
         const form=parse(await load("kscj/cjcx_frm"));
         const terms=[...new Set(Array.from(form.querySelectorAll("select[name=kksj] option,select#kksj option"),o=>o.value.trim())
@@ -322,7 +327,7 @@
     }
     async function run(task) {
         if (task === "grades") {
-            if(huali)return "ok:|"+await hualiGrades();
+            if((huali||vpn)&&typeof DOMParser!=="undefined")return "ok:|"+await allTermGrades();
             await load("kscj/cjcx_frm");
             const html = await load("kscj/cjcx_list","kksj=&kcxz=&kcmc=&xsfs=all");
             const tables = html.match(/<table\b[^>]*>[\s\S]*?<\/table>/gi) || [];
@@ -354,9 +359,9 @@
             try{schedule=await run("all");}catch(_){}
             try{grades=(await run("grades")).slice(4);}catch(_){}
         }
-        if(!grades&&!huali&&gradeTable)grades=encodeURIComponent(gradeTable.outerHTML);
+        if(!grades&&!root&&!huali&&gradeTable)grades=encodeURIComponent(gradeTable.outerHTML);
         if(!schedule&&!grades)throw Error();
-        if(huali&&vpn&&!grades)return "cf:"+schedule+"|";
+        if(vpn&&schedule&&!grades&&typeof DOMParser!=="undefined")return "cf:"+schedule+"|";
         return (schedule||"ok:|")+"|"+grades;
     }
     (vpn||(preset&&task==="all")?combined():run(task)).then(value=>state.value=tagged(value),()=>state.value="retry");

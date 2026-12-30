@@ -20,13 +20,39 @@ sealed class HualiWeb : Form {
     string marker="";
     bool Tables {get{return route!="";}}
     bool Partial {get{return coursePart!=""||scorePart!="";}}
-    void FinishTables(){
+    bool parked;
+    async void Deliver(string data){
         pageError=false;
-        Console.Out.WriteLine("ok:"+(coursePart==""?"|":coursePart)+"|"+scorePart+marker);
-        Console.Out.Flush();Close();
+        if(school>=3){
+            parked=true;generation++;scan.Stop();deadline.Stop();Hide();
+            web.CoreWebView2.Navigate("about:blank");
+        }
+        Console.Out.WriteLine(data);Console.Out.Flush();
+        if(parked)await Task.Run(()=>Console.ReadLine());
+        if(!IsDisposed)Close();
+    }
+    void FinishTables(){
+        Deliver("ok:"+(coursePart==""?"|":coursePart)+"|"+scorePart+marker);
     }
     bool Portal {get{return Tables||school!=0;}}
-    Uri site;
+    Uri site,vpn;
+    bool entered,usedGateway;
+    readonly Button routeButton=new Button();
+    static bool Same(Uri a,Uri b){return b!=null&&a.GetLeftPart(UriPartial.Authority)==b.GetLeftPart(UriPartial.Authority);}
+    static bool CampusGateway(Uri u,Uri entry){
+        if(entry==null||!(u.IsDefaultPort||u.Port==10443))return false;
+        var domain=System.Text.RegularExpressions.Regex.Match(entry.Host,@"(?:^|\.)([a-z0-9-]+\.edu\.cn)$");
+        if(!domain.Success)return false;
+        var suffix="."+domain.Groups[1].Value;
+        return u.Host.EndsWith(suffix,StringComparison.Ordinal)&&System.Text.RegularExpressions.Regex.IsMatch(
+            u.Host.Substring(0,u.Host.Length-suffix.Length),@"^([a-z0-9-]+\.)*(webvpn[0-9]*|vpn[0-9]*|sso|cas|auth|authserver|ids|idp)$");
+    }
+    bool GatewayPage(Uri u){
+        return site!=null&&(!Same(u,site)||Same(u,vpn)||System.Text.RegularExpressions.Regex.IsMatch(u.Host,@"^(webvpn|vpn)[0-9]*\."))
+            &&!System.Text.RegularExpressions.Regex.IsMatch(u.AbsolutePath,@"/(framework|kscj|xskb|[a-z0-9_]*jsxsd)/",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    }
+    void EnterSite(){entered=true;web.CoreWebView2.Navigate(site.AbsoluteUri);}
+    void EnterVpn(){entered=false;usedGateway=true;web.CoreWebView2.Navigate(vpn.AbsoluteUri);}
     bool pageError;
     string Guide {get{return site!=null&&site.Host=="www.hltz.net"?"请登录华立教务，验证后将自动同步课表和全部学期成绩。":site!=null?"请在校方网站自行登录，打开学期课表和成绩查询页。":VpnGuide;}}
     const string VpnGuide="① 登录 WebVPN   →   ② 登录教务系统   →   自动同步课表和成绩。若未跳转，请点开教务入口。";
@@ -36,8 +62,8 @@ sealed class HualiWeb : Form {
     string StartUrl {get{return site!=null?site.AbsoluteUri:route=="hstc"?"https://jwgl.hstc.edu.cn/":route=="lan"?"https://10.10.0.122/jsxsd":route=="dh"?"https://jwc.gzdhxy.com/":school==3?"https://jwgl.webvpn.nepu.edu.cn/":school==4?"https://hfzy.vpn.htc.edu.cn:10443/https/webvpn3fcd2ad6ffa12167dd64a6226077d35a/rod_hz_home/index":Hanshan?"https://hscas.hstc.edu.cn/cas/login":Home;}}
     bool Trusted(string url){
         Uri u;
-        if(site!=null)return Uri.TryCreate(url,UriKind.Absolute,out u)&&u.UserInfo==""&&
-            u.GetLeftPart(UriPartial.Authority)==site.GetLeftPart(UriPartial.Authority);
+        if(site!=null)return Uri.TryCreate(url,UriKind.Absolute,out u)&&u.UserInfo==""&&u.Scheme=="https"&&
+            (Same(u,site)||Same(u,vpn)||CampusGateway(u,site)||CampusGateway(u,vpn));
         if(Tables)return Uri.TryCreate(url,UriKind.Absolute,out u)&&u.Scheme=="https"&&u.UserInfo==""&&u.IsDefaultPort&&
             (school==1?u.Host.EndsWith(".hstc.edu.cn",StringComparison.OrdinalIgnoreCase):school==2?
             (u.Host=="10.10.0.122"||u.Host=="jwc.gzdhxy.com"):u.Host=="www.hltz.net");
@@ -59,6 +85,10 @@ sealed class HualiWeb : Form {
         if(school==5&&task!="logout"){
             if(!Uri.TryCreate(Console.ReadLine(),UriKind.Absolute,out site)||site.Scheme!="https"||
                 site.UserInfo!=""||site.Query!=""||site.Fragment!="")throw new ArgumentException();
+            string entry=Console.ReadLine();
+            if(!String.IsNullOrEmpty(entry)&&(!Uri.TryCreate(entry,UriKind.Absolute,out vpn)||vpn.Scheme!="https"||
+                vpn.UserInfo!=""||vpn.Query!=""||vpn.Fragment!=""))throw new ArgumentException();
+            usedGateway=Console.ReadLine()=="first"&&vpn!=null;
             FormClosed+=(s,e)=>{if(pageError&&Environment.ExitCode==0)Environment.ExitCode=3;};
         }
         Text=site!=null?"课表通 · "+site.Authority:Tables?"课表通 · 乘方教务":Portal?(school==3?"东北石油大学":"合肥职业技术学院")+" · WebVPN":Hanshan?"智慧韩园 · 韩山师范学院统一身份认证":"课表通  ·  华立教务  |  www.hltz.net";
@@ -67,6 +97,8 @@ sealed class HualiWeb : Form {
         MinimumSize=new Size(760,480);
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         var bar=new Panel{Dock=DockStyle.Top,Height=72,Padding=new Padding(15,12,15,12),BackColor=Color.FromArgb(232,247,244)};
+        routeButton.Dock=DockStyle.Right;routeButton.Width=105;routeButton.Visible=false;
+        routeButton.Click+=(s,e)=>{if(GatewayPage(web.Source))EnterSite();else if(vpn!=null)EnterVpn();};
         hint.Text=Portal?Guide:Hanshan?"请在校方页面选择扫码登录。":"请使用与课表通相同的账号，在校方页面完成登录和验证码，再点击右侧按钮。";
         hint.Dock=DockStyle.Fill;hint.TextAlign=ContentAlignment.MiddleLeft;
         resume.Dock=DockStyle.Right;resume.Width=130;resume.Text=task=="week"?"刷新选中周":Portal?"同步课表和成绩":Hanshan?"打开教务系统":task=="grades"?"继续查询":"继续同步";
@@ -75,7 +107,7 @@ sealed class HualiWeb : Form {
         else resume.Click+=Continue;
         var reload=new Button{Text="重新加载",Dock=DockStyle.Right,Width=100,FlatStyle=FlatStyle.Flat};
         reload.Click+=(s,e)=>{if(web.CoreWebView2!=null)web.CoreWebView2.Navigate(StartUrl);};
-        bar.Controls.Add(hint);bar.Controls.Add(reload);bar.Controls.Add(resume);
+        bar.Controls.Add(hint);bar.Controls.Add(routeButton);bar.Controls.Add(reload);bar.Controls.Add(resume);
         web.Dock=DockStyle.Fill;Controls.Add(web);Controls.Add(bar);
         if(HiddenTask){
             ShowInTaskbar=false;Opacity=0;
@@ -97,27 +129,39 @@ sealed class HualiWeb : Form {
             core.Settings.IsPasswordAutosaveEnabled=false;core.Settings.IsGeneralAutofillEnabled=false;
             core.Settings.IsWebMessageEnabled=false;core.Settings.AreHostObjectsAllowed=false;
             core.NavigationStarting+=(s,e)=>{
+                if(parked){e.Cancel=e.Uri!="about:blank";return;}
                 if(!Trusted(e.Uri)){pageError=true;e.Cancel=true;hint.Text="已阻止跳转至校外站点。";return;}
                 scan.Stop();generation++;resume.Enabled=false;
+                if(site!=null){
+                    Uri current=new Uri(e.Uri);
+                    Text="课表通 · "+current.Authority;
+                    bool gateway=GatewayPage(current);
+                    usedGateway|=gateway;
+                    routeButton.Visible=gateway||vpn!=null;
+                    routeButton.Text=gateway?"进入教务":"WebVPN";
+                }
             };
             core.NavigationCompleted+=(s,e)=>{
+                if(parked)return;
                 resume.Enabled=e.IsSuccess && Trusted(core.Source);
                 pageError=!resume.Enabled||e.HttpStatusCode>=400;
+                if(pageError&&vpn!=null&&!usedGateway){EnterVpn();return;}
+                if(resume.Enabled&&GatewayPage(web.Source)){hint.Text="完成 WebVPN 认证后若未跳转，请点击「进入教务」。";scan.Start();return;}
                 if(!Portal&&!Hanshan&&resume.Enabled){hint.Text="请完成华立教务登录，验证后将自动同步。";scan.Start();return;}
                 if(Portal&&resume.Enabled){hint.Text=task=="week"?"确认登录后仅刷新选中周，不更新成绩。":Partial?"请打开另一项或保存已读取项":Tables?"请登录并打开学期课表或成绩查询":Guide;scan.Start();return;}
                 hint.Text=resume.Enabled?Hanshan?"请用微信或智慧韩园 App 扫码。认证后可尝试打开教务系统，不会自动同步。":"请确认已用同一账号完成校方登录和验证码，再点击继续。":"页面加载失败，请检查网络后重新加载。";
             };
-            core.NewWindowRequested+=(s,e)=>{e.Handled=true;if(Trusted(e.Uri))core.Navigate(e.Uri);};
+            core.NewWindowRequested+=(s,e)=>{e.Handled=true;if(!parked&&Trusted(e.Uri))core.Navigate(e.Uri);};
             core.DownloadStarting+=(s,e)=>e.Cancel=true;
             core.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
-            core.Navigate(StartUrl);
+            core.Navigate(usedGateway?vpn.AbsoluteUri:StartUrl);
         }catch(Exception){
             if(!IsDisposed){Environment.ExitCode=2;Close();}
         }
     }
     async void Continue(object sender,EventArgs args){
         if(sender!=null&&Partial){FinishTables();return;}
-        string message=Partial?hint.Text:Tables?"请打开学期课表或成绩查询":Guide;
+        string message=Partial||GatewayPage(web.Source)?hint.Text:Tables?"请打开学期课表或成绩查询":Guide;
         int serial=generation;
         resume.Enabled=false;
         try{
@@ -125,7 +169,13 @@ sealed class HualiWeb : Form {
             using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("HualiWeb.js")))js=reader.ReadToEnd();
             if(!Trusted(web.CoreWebView2.Source))return;
             if(sender!=null)await web.ExecuteScriptAsync("delete window.__classflowTried");
-            if(await web.ExecuteScriptAsync(js+"('"+(request??task)+"',"+school+","+(Tables?"true":"false")+","+(site==null?"null":"'"+site.GetLeftPart(UriPartial.Authority)+"'")+")")!="true")return;
+            var current=new Uri(web.CoreWebView2.Source);
+            bool gateway=!entered&&GatewayPage(current);
+            string origin=site==null?"null":"'"+current.GetLeftPart(UriPartial.Authority)+"'";
+            string outcome=await web.ExecuteScriptAsync(js+"('"+(request??task)+"',"+school+","+(Tables?"true":"false")+","+origin+","+(gateway?"true":"false")+")");
+            if(IsDisposed||serial!=generation)return;
+            if(gateway&&outcome=="\"enter\""){EnterSite();return;}
+            if(outcome!="true")return;
             if(!Portal)hint.Text="正在读取教务数据…";
             for(int i=0;i<900;i++){
                 await Task.Delay(300);
@@ -156,9 +206,7 @@ sealed class HualiWeb : Form {
                     resume.Text="保存已读取项";return;
                 }
                 if(result.StartsWith("\"ok:") && result.EndsWith("\"") && serial==generation){
-                    pageError=false;
-                    Console.Out.WriteLine(result.Substring(1,result.Length-2));
-                    Console.Out.Flush();Close();return;
+                    Deliver(result.Substring(1,result.Length-2));return;
                 }
                 break;
             }

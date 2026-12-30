@@ -120,6 +120,9 @@ class DesktopTest {
                 assert schools.getSelectedItem().toString().contains("合肥职业技术学院");
                 assert !campus.isVisible()&&!pass.getParent().isVisible()&&!a.remember.isVisible();
                 schools.setSelectedIndex(CampusClient.CUSTOM);
+                assert !a.manualVpn.isSelected();
+                a.manualVpn.doClick();
+                assert a.manualVpn.isSelected();
                 JDialog loginPreview=new JDialog(a);
                 loginPreview.setContentPane(login);loginPreview.pack();
                 BufferedImage image=new BufferedImage(login.getWidth(),login.getHeight(),BufferedImage.TYPE_INT_RGB);

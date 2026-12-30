@@ -9,7 +9,7 @@ class FeedbackTest {
         return decoded.substring(prefix.length()).replace("\r\n","\n");
     }
     public static void main(String[] args)throws Exception{
-        for(String version:new String[]{"Android 4.2.21","Windows 1.1.12"}){
+        for(String version:new String[]{"Android 4.2.22","Windows 1.1.13"}){
             String sensitive="张三 123456 password token https://private/?cookie=abc";
             Throwable failure=new java.net.SocketTimeoutException(sensitive);
             failure.initCause(new Exception(sensitive));

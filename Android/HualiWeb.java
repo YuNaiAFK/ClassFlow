@@ -16,7 +16,19 @@ final class HualiWeb {
     private static HualiWeb active;
     private final String task;
     private int school;
-    private String tableHome,site;
+    private String tableHome,site,vpnHome="";
+    private boolean entered,usedGateway;
+    private boolean preferGateway;
+    private boolean gatewayPage(String url){
+        if(site==null||url==null||!trusted(url))return false;
+        Uri u=Uri.parse(url);
+        return (!CampusClient.sameSite(site,url)||!vpnHome.isEmpty()&&CampusClient.sameSite(vpnHome,url)
+            ||u.getHost().matches("(?i)(webvpn|vpn)[0-9]*[.].*"))
+            &&!u.getPath().matches("(?i).*/(framework|kscj|xskb|[a-z0-9_]*jsxsd)/.*");
+    }
+    private void enterSite(){
+        entered=true;web.loadUrl(site);
+    }
     private boolean failed;
     private String coursePart="",scorePart="",marker="";
     private boolean background;
@@ -49,8 +61,11 @@ final class HualiWeb {
         return request(task,school,home,false);
     }
     static WebResult request(String task,int school,String home,boolean background)throws IOException{
+        return request(task,school,home,background,false);
+    }
+    static WebResult request(String task,int school,String home,boolean background,boolean preferGateway)throws IOException{
         if(!task.matches("all|grades|[0-9]{4}-[0-9]{2}-[0-9]{2}"))throw new IOException("周次日期无效");
-        HualiWeb flow=new HualiWeb(task);flow.school=school;flow.tableHome=home;flow.background=background;
+        HualiWeb flow=new HualiWeb(task);flow.school=school;flow.tableHome=home;flow.background=background;flow.preferGateway=preferGateway;
         UI.post(()->{
             try{flow.show();}catch(Exception ex){flow.failed=true;flow.close();}
         });
@@ -79,7 +94,7 @@ final class HualiWeb {
     }
     private boolean trusted(String url){
         if(url==null)return false;
-        if(site!=null)return CampusClient.sameSite(site,url);
+        if(site!=null)return CampusClient.gateway(site,vpnHome,url);
         Uri u=Uri.parse(url);
         String host=u.getHost();
         if(portal()){
@@ -102,7 +117,11 @@ final class HualiWeb {
         if(!hanshan())try(Scanner sc=new Scanner(a.getAssets().open("HualiWeb.js"),"UTF-8")){
             script=sc.useDelimiter("\\A").next();
         }
-        if(school==CampusClient.CUSTOM)site=CampusClient.address(Schools.prefs(a).getString("siteHome",""));
+        if(school==CampusClient.CUSTOM){
+            site=CampusClient.address(Schools.prefs(a).getString("siteHome",""));
+            vpnHome=Schools.prefs(a).getString("vpnHome","");
+            if(!vpnHome.isEmpty())vpnHome=CampusClient.address(vpnHome);
+        }
         active=this;
         Shell ui=new Shell(a,Shell.isDark(a));
         dialog=new Dialog(a);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setOwnerActivity(a);
@@ -121,7 +140,11 @@ final class HualiWeb {
             ui.style(b);bar.addView(b,new LinearLayout.LayoutParams(0,ui.dp(48),b==resume?2:1));
         }
         bar.setPadding(pad,pad,pad,pad);root.addView(bar);
-        cancel.setOnClickListener(v->close());reload.setOnClickListener(v->web.loadUrl(home()));
+        cancel.setOnClickListener(v->close());reload.setOnClickListener(v->{
+            if(site!=null&&gatewayPage(web.getUrl()))enterSite();
+            else if(!vpnHome.isEmpty()){entered=false;usedGateway=true;web.loadUrl(vpnHome);}
+            else web.loadUrl(home());
+        });
         resume.setEnabled(false);resume.setOnClickListener(v->{
             if(partial()){finishTables();return;}
             if(hanshan())web.loadUrl("https://jwgl.hstc.edu.cn/");else if(portal()||preset())web.evaluateJavascript("delete window.__classflowTried",r->read());else read();
@@ -145,6 +168,15 @@ final class HualiWeb {
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
                 generation++;resume.setEnabled(false);
                 if(!trusted(url)){v.stopLoading();info.setText("已阻止跳转至校外站点");return;}
+                if(site!=null){
+                    title.setText("https://"+Uri.parse(url).getAuthority());
+                    boolean gateway=gatewayPage(url);
+                    reload.setText(gateway?"教务":vpnHome.isEmpty()?"重载":"VPN");
+                    if(gateway){
+                        usedGateway=true;
+                        info.setText("请完成校方认证，若未自动跳转，请点「教务」。");return;
+                    }
+                }
                 info.setText(partial()?"请打开另一项，或保存已读取的数据":tableHome!=null?"请登录乘方并打开学期课表或成绩查询":CampusClient.isWeb(school)&&!task.equals("all")?"确认登录后仅刷新选中周，不更新成绩。":site!=null?"请在校方网站登录后打开课表和成绩页":portal()?CampusClient.WEBVPN_HINT:hanshan()?"可用微信或智慧韩园 App 扫码，也可选账号或短信登录。验证后可尝试打开教务系统。":"请用同一账号完成校方登录，验证后将自动同步。");
             }
             @Override public void onPageFinished(WebView v,String url){
@@ -158,6 +190,9 @@ final class HualiWeb {
                 }
             }
             @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){
+                if(r.isForMainFrame()&&!usedGateway&&!vpnHome.isEmpty()){
+                    usedGateway=true;v.loadUrl(vpnHome);return;
+                }
                 if(r.isForMainFrame()){failed=true;info.setText("加载失败，请检查网络后重载。");}
             }
         });
@@ -167,15 +202,22 @@ final class HualiWeb {
             dialog.getWindow().setLayout(-1,-1);
             dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
-        if(CampusClient.isWeb(school)){web.loadUrl(home());return;}
+        if(CampusClient.isWeb(school)){
+            usedGateway=!vpnHome.isEmpty()&&!silent()&&(preferGateway||!AccountPanel.signedIn(Schools.prefs(a)));
+            web.loadUrl(usedGateway?vpnHome:home());return;
+        }
         CookieManager.getInstance().removeAllCookies(ok->{if(!done)web.loadUrl(home());});
     }
     private void read(){
         if(done || !trusted(web.getUrl()))return;
         resume.setEnabled(false);if(!portal()&&!preset())info.setText("正在读取教务数据…");
         int ticket=++generation;
-        web.evaluateJavascript(script+"('"+task+"',"+school+","+(tableHome!=null)+","+(site==null?"null":org.json.JSONObject.quote(CampusClient.origin(site)))+")",r->{
+        String url=web.getUrl();
+        String origin=site==null?"null":org.json.JSONObject.quote(CampusClient.origin(url));
+        boolean gateway=!entered&&gatewayPage(url);
+        web.evaluateJavascript(script+"('"+task+"',"+school+","+(tableHome!=null)+","+origin+","+gateway+")",r->{
             if(done||ticket!=generation)return;
+            if(gateway&&"\"enter\"".equals(r)){enterSite();return;}
             if((portal()||preset())&&!"true".equals(r)){resume.setEnabled(true);scan(ticket);return;}
             if(preset()||site!=null&&"www.hltz.net".equals(Uri.parse(site).getHost()))
                 info.setText(task.equals("all")?"正在同步课表和全部学期成绩…":"正在读取教务数据…");

@@ -62,7 +62,7 @@ public class CampusClient {
     public static final int NEPU=3, HFZY=4;
     public static final String WEBVPN="https://jwgl.webvpn.nepu.edu.cn/";
     static final int CUSTOM=5;
-    static final String GUIDE="请输入学校官方教务系统的 HTTPS 网址，在校方网页自行登录。登录后打开学期课表和成绩查询页。";
+    static final String GUIDE="输入教务网址后自动识别校内 WebVPN。也可手动指定 WebVPN 入口。请在校方网页完成验证，登录后自动同步课表和成绩。";
     static String address(String input){
         String value=input.trim();
         if(!value.contains("://"))value="https://"+value;
@@ -82,6 +82,26 @@ public class CampusClient {
             return target.getRawUserInfo()==null&&"https".equals(target.getScheme())
                 &&origin(home).equalsIgnoreCase("https://"+target.getRawAuthority());
         }catch(IllegalArgumentException e){return false;}
+    }
+    // Cross-origin redirects are limited to campus gateways, never a general suffix match.
+    static boolean gateway(String site,String vpn,String url){
+        if(sameSite(site,url)||!vpn.isEmpty()&&sameSite(vpn,url))return true;
+        try{
+            URI u=URI.create(url);
+            if(!"https".equals(u.getScheme())||u.getRawUserInfo()!=null||u.getHost()==null||
+                !(u.getPort()==-1||u.getPort()==443||u.getPort()==10443))return false;
+            String host=u.getHost().toLowerCase(Locale.ROOT);
+            for(String entry:new String[]{site,vpn}){
+                if(entry.isEmpty())continue;
+                String[] parts=URI.create(entry).getHost().split("\\.");
+                int n=parts.length;
+                if(n<3||!parts[n-2].equals("edu")||!parts[n-1].equals("cn"))continue;
+                String suffix="."+parts[n-3]+".edu.cn";
+                if(host.endsWith(suffix)&&host.substring(0,host.length()-suffix.length())
+                    .matches("([a-z0-9-]+\\.)*(webvpn[0-9]*|vpn[0-9]*|sso|cas|auth|authserver|ids|idp)"))return true;
+            }
+        }catch(IllegalArgumentException ignored){}
+        return false;
     }
     public static boolean isWeb(int school){return school==NEPU||school==HFZY||school==CUSTOM;}
     public static String portal(int school){

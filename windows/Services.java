@@ -113,7 +113,7 @@ final class Services {
                 checking=false;
                 try{
                     Release r=get();if(r==null)throw new IOException();
-                    if(java.lang.module.ModuleDescriptor.Version.parse(r.version).compareTo(java.lang.module.ModuleDescriptor.Version.parse("1.1.12"))<=0){
+                    if(java.lang.module.ModuleDescriptor.Version.parse(r.version).compareTo(java.lang.module.ModuleDescriptor.Version.parse("1.1.13"))<=0){
                         if(manual)app.message("当前已是最新版本。");return;
                     }
                     if(JOptionPane.showConfirmDialog(app,"Windows "+r.version+" 正式版可用。现在下载单文件 EXE？","课表通更新",0)==0)download(r);

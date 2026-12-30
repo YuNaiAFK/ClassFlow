@@ -18,8 +18,8 @@ async function check(school,task,tables,calendar="第一周：2026-09-07"){
     await new Promise(done=>setImmediate(done));
     return window.__classflowResult.value;
 }
-async function huali(school,aggregate){
-    const location=new URL("https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx");
+async function huali(school,aggregate,proxy=false){
+    const location=new URL(proxy?"https://webvpn.example.edu.cn/https/route/jsxsd/framework/xsMainV.htmlx":"https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx");
     const window={},calls=[];
     const document={URL:location.href,body:{innerText:""},querySelector:()=>null,querySelectorAll:()=>[]};
     const terms=["2026-2027-1","2025-2026-2","2025-2026-1"];
@@ -56,6 +56,7 @@ async function huali(school,aggregate){
     assert.deepEqual(calls,aggregate?[""]:["",...terms]);
 }
 (async()=>{
+    for(const aggregate of [true,false])await huali(5,aggregate,true);
     for(const id of [0,5])for(const aggregate of [true,false])await huali(id,aggregate);
     for(const id of [0,1,2,3,4,5]){
         for(const t of [list,grid]){

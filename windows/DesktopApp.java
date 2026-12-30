@@ -363,7 +363,7 @@ public class DesktopApp extends JFrame {
         report(null);
     }
     void report(Feedback.Log log){
-        String version="Windows 1.1.12";
+        String version="Windows 1.1.13";
         String link=log==null?Feedback.link(version):log.link(version);
         String notice=log==null?Feedback.NOTICE:log.preview(version)+Feedback.HELP;
         String[] choices={"写邮件",log==null?"复制邮箱":"复制日志","取消"};
@@ -470,6 +470,7 @@ public class DesktopApp extends JFrame {
             }catch(Exception e){message("请选择星期一，例如 2026-09-07。");return;}
             db.put("size",size.getValue());if(!save()){draw();return;}week=db.preferred();status="设置已保存";draw();
         }));
+        if(!db.get("siteHome").isEmpty())buttons.add(button("教务网址与 WebVPN",false,this::editGateway));
         JButton clear=button(db.get("owner").isEmpty()?"清除教务数据":"退出登录",false,()->{
             if(JOptionPane.showConfirmDialog(this,"清除已同步的课表、成绩和账号？手动添加的课程会保留。","清除教务数据",0)==0){
                 int index=db.count("school");
@@ -498,7 +499,7 @@ public class DesktopApp extends JFrame {
         report.add(button("问题反馈",true,this::feedback),"East");
         JPanel middle=panel(new BorderLayout());middle.add(report,"North");page.add(middle);
         JPanel notes=panel(new GridLayout(0,1,5,8));pad(notes,20,0);
-        notes.add(text("课表通   /   Windows  1.1.12",16,ink));
+        notes.add(text("课表通   /   Windows  1.1.13",16,ink));
         notes.add(text("勾选记住登录后，密码由当前 Windows 用户加密保存。退出登录可清除。",14,muted));
         notes.add(text("最小化后仍可提醒，关闭窗口即退出。所有学校均支持上课提醒和降雨提醒。",14,muted));
         page.add(notes,"South");
@@ -506,16 +507,45 @@ public class DesktopApp extends JFrame {
         sc.getViewport().setBackground(bg);sc.setBorder(null);sc.getVerticalScrollBar().setUnitIncrement(24);wrap.add(sc);
         return wrap;
     }
-    private JTextField siteInput;
+    private JTextField siteInput,vpnInput;
+    JCheckBox manualVpn;
+    private JPanel addresses(){
+        JPanel box=panel(new GridLayout(0,1,0,6));pad(box,6,4);
+        siteInput=new JTextField(db.get("siteHome"),28);
+        siteInput.setEditable(db.get("siteHome").isEmpty());
+        vpnInput=new JTextField(db.get("vpnHome"),28);
+        manualVpn=new JCheckBox("手动指定 WebVPN 网址",!db.get("vpnHome").isEmpty());
+        vpnInput.setEnabled(manualVpn.isSelected());
+        manualVpn.addActionListener(e->{vpnInput.setEnabled(manualVpn.isSelected());if(manualVpn.isSelected())vpnInput.requestFocusInWindow();});
+        box.add(text("教务系统网址",14,ink));box.add(siteInput);
+        box.add(manualVpn);box.add(vpnInput);
+        return box;
+    }
+    private String gateway(String home){
+        if(!manualVpn.isSelected())return "";
+        String entry=CampusClient.address(vpnInput.getText());
+        if(entry.equals(home))throw new IllegalArgumentException();
+        return entry;
+    }
+    private void editGateway(){
+        if(busy)return;
+        JPanel box=addresses();
+        while(JOptionPane.showConfirmDialog(this,box,"教务网址与 WebVPN",2,-1)==0){
+            try{
+                String old=db.get("vpnHome");
+                db.put("vpnHome",gateway(db.get("siteHome")));
+                if(!save()){db.put("vpnHome",old);return;}
+                sync(false,false,false,true);return;
+            }catch(IllegalArgumentException invalid){message("请输入不同于教务网址的 WebVPN HTTPS 网址，不含参数。");}
+        }
+    }
     JPanel schoolForm(JComboBox<String> school,JTextField user,JPasswordField password){
         JPanel login=panel(new BorderLayout(0,10));
         login.add(form("学校",school),"North");
         JPanel fields=form("教务账号",user,"密码",password);
         CardLayout cards=new CardLayout();JPanel center=panel(cards);
         center.add(fields,"account");
-        siteInput=new JTextField(db.get("siteHome"),30);
-        siteInput.setEditable(db.get("siteHome").isEmpty());
-        center.add(form("教务网址",siteInput),"custom");
+        center.add(addresses(),"custom");
         JPanel web=card(tint,14);pad(web,10,12);
         JLabel domain=text("",15,accent);web.add(domain,"North");
         web.add(text("在内置网页完成校方认证，请使用同一学号。",13,ink));
@@ -545,7 +575,7 @@ public class DesktopApp extends JFrame {
             hint.setText(switch(index){
                 case 0->"仅通过学校 HTTPS 站点登录。";
                 case 1->"下方可扫码登录智慧韩园，仅供网页查看，不会自动同步。";
-                case CampusClient.CUSTOM->"输入登录前的 HTTPS 网址，在校方网页登录。仅在个人电脑上保留会话。";
+                case CampusClient.CUSTOM->"默认自动识别校内 WebVPN。请输入登录前的 HTTPS 网址，不含参数。";
                 case CampusClient.NEPU,CampusClient.HFZY->"将保留 WebVPN 会话以便刷新。换账号请先退出登录。";
                 default->"请连接东华校园网。若无 HTTPS 登录页，无法同步。";
             });
@@ -561,7 +591,8 @@ public class DesktopApp extends JFrame {
         if(!db.get("password").isEmpty()||CampusClient.isWeb(db.count("school")))sync(false,true,true);
     }
     void sync(boolean grades){sync(grades,false,false);}
-    void sync(boolean grades,boolean partial,boolean auto){
+    void sync(boolean grades,boolean partial,boolean auto){sync(grades,partial,auto,false);}
+    void sync(boolean grades,boolean partial,boolean auto,boolean viaGateway){
         if(busy)return;
         JComboBox<String> school=new JComboBox<>(SCHOOLS);school.setSelectedIndex(db.get("owner").isEmpty()?CampusClient.CUSTOM:db.count("school"));
         JTextField user=new JTextField(CampusClient.isWeb(db.count("school"))?"":db.get("owner"),16);JPasswordField password=new JPasswordField(16);
@@ -571,13 +602,20 @@ public class DesktopApp extends JFrame {
         String termBefore=db.get("term"),stored=db.get("password");
         String date=db.get("date"+target);
         if(partial&&date.isBlank()){if(!auto)message("请先同步整学期课表，并选择校历范围内的周次。");return;}
-        if(stored.isBlank()&&!auto&&!(partial&&CampusClient.isWeb(db.count("school")))&&db.get("siteHome").isEmpty()){
-        if(JOptionPane.showConfirmDialog(this,login,title,2,-1)!=0)return;
+        boolean prompt=stored.isBlank()&&!auto&&!(partial&&CampusClient.isWeb(db.count("school")))&&db.get("siteHome").isEmpty();
+        String address,entry;
+        while(true){
+            if(prompt&&JOptionPane.showConfirmDialog(this,login,title,2,-1)!=0)return;
+            try{
+                address=school.getSelectedIndex()==CampusClient.CUSTOM?CampusClient.address(siteInput.getText()):"";
+                entry=address.isEmpty()?"":gateway(address);break;
+            }catch(IllegalArgumentException e){
+                if(!auto)message("请填写有效且不同的 HTTPS 网址，不含参数或片段。");
+                if(!prompt)return;
+            }
         }
         int index=school.getSelectedIndex();
-        final String home;
-        try{home=index==CampusClient.CUSTOM?CampusClient.address(siteInput.getText()):"";}
-        catch(IllegalArgumentException e){message("请输入登录前的 HTTPS 教务网址，不含参数或片段。");return;}
+        final String home=address,vpnHome=entry;
         boolean vpn=CampusClient.isWeb(index);
         String id=vpn?"web:"+index:user.getText().trim();
         boolean keep=!vpn&&(!stored.isEmpty()||remember.isSelected());
@@ -601,7 +639,7 @@ public class DesktopApp extends JFrame {
                 CampusClient client=vpn?null:new CampusClient(index,Base64.getEncoder()::encodeToString);
                 WebResult web=null;
                 if(vpn){
-                    try{web=result=DesktopWeb.portal(index,partial?date:"",auto,home);}
+                    try{web=result=DesktopWeb.portal(index,partial?date:"",auto,home,vpnHome,firstSite||viaGateway);}
                     catch(IOException failure){
                         if(firstSite)DesktopWeb.logout(index);
                         throw failure;
@@ -674,7 +712,7 @@ public class DesktopApp extends JFrame {
                     if(different){db.clear();filter=0;}
                     if(vpn&&!result.owner.isEmpty())db.put("webOwner",result.owner);
                     if(partial)courses=WeekData.merge(db.remote,courses,target,weeks.size());
-                    db.put("siteHome",home);
+                    db.put("siteHome",home);db.put("vpnHome",vpnHome);
                     db.put("password",encrypted);
                     db.put("school",index);if(services.forecastPlace!=services.place())services.resetForecast();db.put("owner",id);
                     String now=LocalDateTime.now().format(DateTimeFormatter.ofPattern("MM-dd HH:mm"));
