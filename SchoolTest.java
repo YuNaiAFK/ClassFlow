@@ -9,7 +9,7 @@ public class SchoolTest {
     }
     public static void main(String[] args)throws Exception{
         String form="<form action='/jsxsd/xk/LoginToXk'><input name='userAccount'><input name='userPassword'><input name='encoded'></form>";
-        for(String host:new String[]{"jwgl.hstc.edu.cn","10.10.0.122"}){
+        for(String host:new String[]{"jwgl.hstc.edu.cn","jwc.gzdhxy.com"}){
             URL home=new URL("https://"+host+"/");
             assert SchoolClient.loginBase(home,home,form).equals("https://"+host+"/jsxsd");
             assert SchoolClient.loginBase(home,home,form.replace("/jsxsd/","/")).equals("https://"+host);

@@ -21,7 +21,7 @@ public final class SchoolClient {
             switch(school){
                 case 0:entry=null;break;
                 case 1:entry=new URL("https://jwgl.hstc.edu.cn/");break;
-                case 2:entry=new URL("https://10.10.0.122/jsxsd/");break;
+                case 2:entry=new URL("https://jwc.gzdhxy.com/");break;
                 default:throw new IllegalArgumentException("未知学校");
             }
         }catch(MalformedURLException e){throw new AssertionError(e);}
@@ -91,7 +91,7 @@ public final class SchoolClient {
         String html;
         try{html=request(entry,null,null);}
         catch(javax.net.ssl.SSLException | ConnectException | SocketTimeoutException e){
-            throw new IOException(school==2?"请连接东华校园网，校方须提供可验证的 HTTPS 入口。未提交密码":"无法安全连接韩师教务，未提交密码");
+            throw new IOException(school==2?"无法安全连接东华教务（jwc.gzdhxy.com），未提交密码":"无法安全连接韩师教务，未提交密码");
         }
         base=loginBase(entry,page,html);
         String encoded=android.util.Base64.encodeToString(user.getBytes(UTF_8),2)+"%%%"+
