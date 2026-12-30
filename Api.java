@@ -1,0 +1,24 @@
+package com.hltz.classreminder;
+// Compile-time declarations only; implementations live in the original dex.
+import android.content.Context;
+import java.util.List;
+class MainActivity extends android.app.Activity {
+    int selectedWeek;
+    android.widget.Button btnSync;
+    native void redrawWeek();
+}
+class Store {
+    Store(Context c){}
+    native String account(); native String password(); native String sjms(); native String xnxq();
+    native List<WeekInfo> loadWeeks(); native List<Course> loadCourses();
+    native void saveCourses(List<Course> courses);
+}
+class LoginClient {
+    native String login(String account,String password);
+    native String fetchKbHtml(String sjms,String term,String date);
+}
+class ReminderScheduler { static native int scheduleAll(Context context); }
+class ChaoxingActivity extends android.app.Activity {
+    String sessionUser, sessionPass;
+    native void startLoad();
+}
