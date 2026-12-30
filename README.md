@@ -2,7 +2,17 @@
 
 在 Android 手機上查看課表、設定上課提醒，並依學期查詢成績。同步課表並成功查詢一次成績後，即使沒有網路，也能查看上次儲存的資料。
 
-**[下載最新正式版](https://github.com/YuNaiAFK/ClassFlow/releases/latest)** · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues)
+**[下載 Android 正式版](https://github.com/YuNaiAFK/ClassFlow/releases/latest)** · **[下載 Windows x64 便攜版](https://github.com/YuNaiAFK/ClassFlow/releases/tag/windows-v1.0.1)** · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues)
+
+## Windows 版
+
+完整解壓縮 ZIP，保留 `app` 和 `runtime` 資料夾，按兩下 `课表通.exe` 即可啟動，不必另裝 Java。到「偏好设置」設定第一週的星期一，再點選課表空白格排課。三校的線上登入與同步仍待實際帳號驗證。電腦與手機各自儲存資料，電腦版不儲存密碼。
+
+## 回報問題
+
+在 Android「设置」或 Windows「偏好设置」點選「问题反馈」。請附上學校名稱與課表網站登入前的網址，移除網址參數。GitHub 議題公開可見，請勿提供帳號、密碼或驗證碼，並遮住截圖中的個人資料。
+
+## Android 版
 
 - **適用對象**：華立教務（www.hltz.net）。韓山師範學院與廣州東華職業學院的直接登入功能仍待校內實測。
 - **系統需求**：Android 7.0 以上。App 介面以簡體中文為主，以下按鈕名稱沿用畫面上的文字。

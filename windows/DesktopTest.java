@@ -1,0 +1,44 @@
+package com.hltz.classreminder;
+import javax.swing.*;
+import java.awt.*;
+import java.awt.image.*;
+import java.nio.file.*;
+import javax.imageio.ImageIO;
+import java.time.*;
+class DesktopTest {
+    static void shot(DesktopApp app,Path path)throws Exception{
+        app.validate();BufferedImage pic=new BufferedImage(app.getWidth(),app.getHeight(),BufferedImage.TYPE_INT_RGB);
+        Graphics2D g=pic.createGraphics();app.getContentPane().printAll(g);g.dispose();ImageIO.write(pic,"png",path.toFile());
+    }
+    static JButton find(Container root,String label){
+        for(Component c:root.getComponents()){
+            if(c instanceof JButton b&&b.getText().equals(label))return b;
+            if(c instanceof Container p){JButton b=find(p,label);if(b!=null)return b;}
+        }
+        return null;
+    }
+    public static void main(String[] args)throws Exception{
+        Path dir=Path.of(args[0]);Path file=dir.resolve("test.properties");
+        Planner model=new Planner(file);
+        model.start=LocalDate.now().with(DayOfWeek.MONDAY).minusWeeks(3);
+        for(int i=0;i<5;i++){
+            Course c=new Course();c.name=new String[]{"高等数学","大学英语","数据结构与算法","体育","计算机网络"}[i];c.room="教学楼 "+(201+i);c.weeks=Planner.weeks("1-6,8");c.dayOfWeek=i+1;c.startSection=1+(i%3)*2;c.endSection=c.startSection+1;model.local.add(c);
+        }
+        Score s=new Score();s.name="大学英语";s.credit="3";s.gpa="4";s.term="2026-2027-1";s.score="95";model.scores.add(s);
+        model.save();Planner db=new Planner(file);assert db.at(4,1,1).size()==1&&db.at(7,1,1).isEmpty()&&db.scores.size()==1;
+        SwingUtilities.invokeAndWait(()->{
+            DesktopApp a=new DesktopApp(db);
+            try{
+                a.setSize(1100,720);a.addNotify();shot(a,dir.resolve("week.png"));
+                find(a,"›").doClick();assert a.week==5;
+                find(a,"成绩查询").doClick();assert a.tab==1;shot(a,dir.resolve("scores.png"));
+                find(a,"偏好设置").doClick();assert a.tab==2;
+                assert find(a,"问题反馈")!=null;shot(a,dir.resolve("feedback.png"));
+                a.status="同步失败";a.navigate(0);assert find(a,"问题反馈")!=null;a.status="";
+                db.put("theme","dark");a.theme();a.navigate(0);shot(a,dir.resolve("night.png"));
+                db.local.clear();db.put("theme","light");a.theme();a.draw();shot(a,dir.resolve("empty.png"));
+            }catch(Exception e){throw new RuntimeException(e);}finally{a.dispose();}
+        });
+        System.out.println("Desktop tests passed");
+    }
+}

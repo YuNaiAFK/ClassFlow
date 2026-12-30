@@ -4,24 +4,24 @@ import java.io.IOException;
 
 public class SchoolTest {
     static void reject(URL home,String html)throws Exception{
-        try{SchoolClient.loginBase(home,home,html);throw new AssertionError();}
+        try{CampusClient.loginBase(home,home,html);throw new AssertionError();}
         catch(IOException expected){}
     }
     public static void main(String[] args)throws Exception{
-        URL campus=new URL(SchoolClient.DONGHUA);
-        URL slash=SchoolClient.campusRedirect(campus,"/jsxsd/");
+        URL campus=new URL(CampusClient.DONGHUA);
+        URL slash=CampusClient.campusRedirect(campus,"/jsxsd/");
         assert slash.toString().equals("http://10.10.0.122/jsxsd/");
-        assert SchoolClient.campusRedirect(slash,"https://10.10.0.122/jsxsd/").getProtocol().equals("https");
-        assert SchoolClient.campusRedirect(slash,"https://jwc.gzdhxy.com/").getHost().equals("jwc.gzdhxy.com");
+        assert CampusClient.campusRedirect(slash,"https://10.10.0.122/jsxsd/").getProtocol().equals("https");
+        assert CampusClient.campusRedirect(slash,"https://jwc.gzdhxy.com/").getHost().equals("jwc.gzdhxy.com");
         for(String bad:new String[]{"http://example.org/jsxsd/","https://example.org/","https://10.10.0.122:8443/","/other"}){
-            try{SchoolClient.campusRedirect(campus,bad);throw new AssertionError();}
+            try{CampusClient.campusRedirect(campus,bad);throw new AssertionError();}
             catch(IOException expected){}
         }
         String form="<form action='/jsxsd/xk/LoginToXk'><input name='userAccount'><input name='userPassword'><input name='encoded'></form>";
         for(String host:new String[]{"jwgl.hstc.edu.cn","jwc.gzdhxy.com","10.10.0.122"}){
             URL home=new URL("https://"+host+"/");
-            assert SchoolClient.loginBase(home,home,form).equals("https://"+host+"/jsxsd");
-            assert SchoolClient.loginBase(home,home,form.replace("/jsxsd/","/")).equals("https://"+host);
+            assert CampusClient.loginBase(home,home,form).equals("https://"+host+"/jsxsd");
+            assert CampusClient.loginBase(home,home,form.replace("/jsxsd/","/")).equals("https://"+host);
             reject(home,form.replace("/jsxsd","https://www.hltz.net/jsxsd"));
             reject(home,form.replace("/jsxsd","http://"+host+"/jsxsd"));
             reject(home,form.replace("encoded","RANDOMCODE encoded"));

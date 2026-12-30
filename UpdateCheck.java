@@ -56,6 +56,33 @@ final class UpdateCheck {
         row.addView(check,ui.dp(112),ui.dp(48));
         panel.addView(row,5,new LinearLayout.LayoutParams(-1,ui.dp(62)));
         check.setOnClickListener(v->start(a,true));
+        LinearLayout feedback=new LinearLayout(a);
+        feedback.setGravity(Gravity.CENTER_VERTICAL);
+        feedback.setPadding(ui.dp(4),ui.dp(6),ui.dp(4),ui.dp(6));
+        TextView hint=new TextView(a);
+        Shell.type(hint,13,ui.ink);hint.setText(Feedback.HINT);
+        hint.setPadding(0,0,ui.dp(10),0);
+        feedback.addView(hint,new LinearLayout.LayoutParams(0,-2,1));
+        Button report=new Button(a);
+        report.setText("问题反馈");report.setTextSize(14);report.setTextColor(ui.primary);
+        report.setBackground(ui.shape(ui.pill,24));
+        feedback.addView(report,ui.dp(112),ui.dp(48));
+        panel.addView(feedback,6,new LinearLayout.LayoutParams(-1,-2));
+        report.setOnClickListener(v->{
+            String link=Feedback.link("Android "+current);
+            new AlertDialog.Builder(a).setTitle("问题反馈").setMessage(Feedback.NOTICE)
+                .setNegativeButton("取消",null)
+                .setNeutralButton("复制链接",(d,i)->copyFeedback(a,link))
+                .setPositiveButton("前往 GitHub",(d,i)->{
+                    try{a.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(link)));}
+                    catch(ActivityNotFoundException | SecurityException ex){copyFeedback(a,link);}
+                }).show();
+        });
+    }
+    private static void copyFeedback(Activity a,String link){
+        ClipboardManager clipboard=(ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE);
+        clipboard.setPrimaryClip(ClipData.newPlainText("课表通反馈",link));
+        Toast.makeText(a,"已复制反馈链接，请在浏览器中打开",Toast.LENGTH_LONG).show();
     }
     private static void start(Activity a,boolean explicit){
         if(explicit && !manual)Toast.makeText(a,"正在检查更新…",Toast.LENGTH_SHORT).show();

@@ -8,11 +8,12 @@ $t=Join-Path $env:TEMP ("ClassFlow-"+[guid]::NewGuid())
 New-Item -Type Directory -Force "$t/classes","$t/dex"|Out-Null
 $j="jadx/sources/com/hltz/classreminder"
 javac --release 8 -Xlint:-options -encoding UTF-8 -cp $lib -d "$t/api" "$j/Course.java" "$j/WeekInfo.java" "$j/ScheduleParser.java"
-javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$lib;$t/api" -d "$t/classes" Api.java AccountPanel.java Schools.java SchoolClient.java Shell.java Tabs.java WeekData.java WeekRefresh.java Releases.java UpdateCheck.java ApkTransfer.java DownloadActivity.java UpdateProvider.java Score.java ScoreParser.java ScoreTerms.java ScoreFilter.java ScoreStats.java ScoreSnapshot.java
-javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$t/api;$t/classes" -d "$t/tests" WeekTest.java ScoreTest.java SchoolTest.java
+javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$lib;$t/api" -d "$t/classes" Api.java Feedback.java AccountPanel.java Schools.java CampusClient.java SchoolClient.java Shell.java Tabs.java WeekData.java WeekRefresh.java Releases.java UpdateCheck.java ApkTransfer.java DownloadActivity.java UpdateProvider.java Score.java ScoreParser.java ScoreTerms.java ScoreFilter.java ScoreStats.java ScoreSnapshot.java
+javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$t/api;$t/classes" -d "$t/tests" WeekTest.java ScoreTest.java SchoolTest.java FeedbackTest.java
 java -ea -cp "$t/api;$t/classes;$t/tests" com.hltz.classreminder.WeekTest
 java -ea -cp "$t/api;$t/classes;$t/tests" com.hltz.classreminder.ScoreTest
 java -ea -cp "$t/api;$t/classes;$t/tests" com.hltz.classreminder.SchoolTest
+java -ea -cp "$t/api;$t/classes;$t/tests" com.hltz.classreminder.FeedbackTest
 foreach($stub in "ScoreActivity","MainActivity","Store","ReminderScheduler","LoginClient"){
     Move-Item -LiteralPath "$t/classes/com/hltz/classreminder/$stub.class" -Destination "$t/api/com/hltz/classreminder/"
 }
