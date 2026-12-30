@@ -88,6 +88,12 @@
 .method public run()V
     .locals 4
 
+    iget-object v0, p0, Lcom/hltz/classreminder/MainActivity$6$1;->this$1:Lcom/hltz/classreminder/MainActivity$6;
+    invoke-static {v0}, Lcom/hltz/classreminder/AccountPanel;->current(Ljava/lang/Object;)Z
+    move-result v0
+    if-nez v0, :active_login
+    return-void
+    :active_login
     .line 1111
     iget-object v0, p0, Lcom/hltz/classreminder/MainActivity$6$1;->this$1:Lcom/hltz/classreminder/MainActivity$6;
 

@@ -23,11 +23,13 @@
 
 .field private dayVisible:[Z
 
-.field private etAccount:Landroid/widget/EditText;
+.field accountPanel:Lcom/hltz/classreminder/AccountPanel;
+
+.field etAccount:Landroid/widget/EditText;
 
 .field private etAdvance:Landroid/widget/EditText;
 
-.field private etPassword:Landroid/widget/EditText;
+.field etPassword:Landroid/widget/EditText;
 
 .field private etQweather:Landroid/widget/EditText;
 
@@ -2867,6 +2869,10 @@
     move-result-object v1
 
     .line 1043
+    iget-object v2, p0, Lcom/hltz/classreminder/MainActivity;->etAccount:Landroid/widget/EditText;
+    invoke-virtual {v2}, Landroid/widget/EditText;->getVisibility()I
+    move-result v2
+    if-eqz v2, :cond_1
     invoke-virtual {v0}, Ljava/lang/String;->isEmpty()Z
 
     move-result v2
@@ -2930,17 +2936,7 @@
 
     goto :goto_1
 
-    .line 1053
     :cond_3
-    iget-object v3, p0, Lcom/hltz/classreminder/MainActivity;->store:Lcom/hltz/classreminder/Store;
-
-    invoke-virtual {v3, v0}, Lcom/hltz/classreminder/Store;->setAccount(Ljava/lang/String;)V
-
-    .line 1054
-    iget-object v3, p0, Lcom/hltz/classreminder/MainActivity;->store:Lcom/hltz/classreminder/Store;
-
-    invoke-virtual {v3, v1}, Lcom/hltz/classreminder/Store;->setPassword(Ljava/lang/String;)V
-
     .line 1055
     iget-object v3, p0, Lcom/hltz/classreminder/MainActivity;->store:Lcom/hltz/classreminder/Store;
 
@@ -3356,28 +3352,6 @@
 
 .method private initUi()V
     .locals 3
-
-    .line 104
-    iget-object v0, p0, Lcom/hltz/classreminder/MainActivity;->etAccount:Landroid/widget/EditText;
-
-    iget-object v1, p0, Lcom/hltz/classreminder/MainActivity;->store:Lcom/hltz/classreminder/Store;
-
-    invoke-virtual {v1}, Lcom/hltz/classreminder/Store;->account()Ljava/lang/String;
-
-    move-result-object v1
-
-    invoke-virtual {v0, v1}, Landroid/widget/EditText;->setText(Ljava/lang/CharSequence;)V
-
-    .line 105
-    iget-object v0, p0, Lcom/hltz/classreminder/MainActivity;->etPassword:Landroid/widget/EditText;
-
-    iget-object v1, p0, Lcom/hltz/classreminder/MainActivity;->store:Lcom/hltz/classreminder/Store;
-
-    invoke-virtual {v1}, Lcom/hltz/classreminder/Store;->password()Ljava/lang/String;
-
-    move-result-object v1
-
-    invoke-virtual {v0, v1}, Landroid/widget/EditText;->setText(Ljava/lang/CharSequence;)V
 
     .line 106
     iget-object v0, p0, Lcom/hltz/classreminder/MainActivity;->tvStatus:Landroid/widget/TextView;

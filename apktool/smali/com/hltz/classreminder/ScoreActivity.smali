@@ -405,32 +405,7 @@
 
     invoke-direct {v4, v0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
 
-    .line 116
-    iget-object v5, v0, Lcom/hltz/classreminder/ScoreActivity;->store:Lcom/hltz/classreminder/Store;
 
-    invoke-virtual {v5}, Lcom/hltz/classreminder/Store;->account()Ljava/lang/String;
-
-    move-result-object v5
-
-    invoke-virtual {v5}, Ljava/lang/String;->isEmpty()Z
-
-    move-result v5
-
-    if-eqz v5, :cond_0
-
-    const-string v5, "\u672a\u767b\u5f55"
-
-    goto :goto_0
-
-    :cond_0
-    iget-object v5, v0, Lcom/hltz/classreminder/ScoreActivity;->store:Lcom/hltz/classreminder/Store;
-
-    invoke-virtual {v5}, Lcom/hltz/classreminder/Store;->account()Ljava/lang/String;
-
-    move-result-object v5
-
-    :goto_0
-    invoke-virtual {v4, v5}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
     .line 117
     const/high16 v5, 0x41300000    # 11.0f

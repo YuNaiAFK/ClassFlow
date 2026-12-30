@@ -3,6 +3,8 @@ package com.hltz.classreminder;
 import android.content.Context;
 import java.util.List;
 class MainActivity extends android.app.Activity {
+    AccountPanel accountPanel;
+    android.widget.EditText etAccount,etPassword;
     int selectedWeek;
     android.widget.Button btnSync;
     native void redrawWeek();

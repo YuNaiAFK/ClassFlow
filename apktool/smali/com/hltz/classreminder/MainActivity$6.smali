@@ -61,6 +61,7 @@
     iput p4, p0, Lcom/hltz/classreminder/MainActivity$6;->val$advance:I
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    invoke-static {p0}, Lcom/hltz/classreminder/AccountPanel;->begin(Ljava/lang/Object;)V
 
     return-void
 .end method
@@ -128,6 +129,10 @@
 
     if-nez v1, :cond_5
 
+    iget-object v1, p0, Lcom/hltz/classreminder/MainActivity$6;->this$0:Lcom/hltz/classreminder/MainActivity;
+    iget-object v2, p0, Lcom/hltz/classreminder/MainActivity$6;->val$acc:Ljava/lang/String;
+    iget-object v3, p0, Lcom/hltz/classreminder/MainActivity$6;->val$pwd:Ljava/lang/String;
+    invoke-static {v1, p0, v2, v3}, Lcom/hltz/classreminder/AccountPanel;->authenticated(Lcom/hltz/classreminder/MainActivity;Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)V
     .line 1080
     iget-object v1, p0, Lcom/hltz/classreminder/MainActivity$6;->this$0:Lcom/hltz/classreminder/MainActivity;
 
