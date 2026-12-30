@@ -1,0 +1,142 @@
+package com.hltz.classreminder;
+
+import android.app.*;
+import android.net.Uri;
+import android.os.*;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import java.io.*;
+import java.util.Scanner;
+import java.util.concurrent.*;
+
+final class HualiWeb {
+    private static final String HOME="https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx";
+    private static final Handler UI=new Handler(Looper.getMainLooper());
+    private static HualiWeb active;
+    private final String task;
+    private final CountDownLatch closed=new CountDownLatch(1);
+    private String data,script;
+    private Dialog dialog;
+    private WebView web;
+    private TextView info;
+    private Button resume;
+    private int generation;
+    private boolean done;
+    private HualiWeb(String task){this.task=task;}
+
+    // Called on the existing sync worker. The UI remains free for manual verification.
+    static WebResult login(String task)throws IOException{
+        if(!task.matches("all|grades|[0-9]{4}-[0-9]{2}-[0-9]{2}"))throw new IOException("周次日期无效");
+        HualiWeb flow=new HualiWeb(task);
+        UI.post(()->{
+            try{flow.show();}catch(Exception ex){flow.close();}
+        });
+        try{
+            if(!flow.closed.await(10,TimeUnit.MINUTES))throw new IOException("网页验证超时，请重试");
+        }catch(InterruptedException e){
+            Thread.currentThread().interrupt();throw new IOException("网页登录已中止");
+        }finally{UI.post(flow::close);}
+        return new WebResult(flow.data,task);
+    }
+    static void destroy(Activity a){
+        if(active!=null && active.dialog!=null && active.dialog.getOwnerActivity()==a)active.close();
+    }
+    private boolean hanshan(){return task.equals("hstc");}
+    private String home(){return hanshan()?"https://hscas.hstc.edu.cn/cas/login":HOME;}
+    static void hanshan(MainActivity a){
+        HualiWeb login=new HualiWeb("hstc");
+        try{login.show();}catch(Exception e){
+            login.close();Toast.makeText(a,"请检查系统 WebView 是否可用",Toast.LENGTH_LONG).show();
+        }
+    }
+    private boolean trusted(String url){
+        if(url==null)return false;
+        Uri u=Uri.parse(url);
+        String host=u.getHost();
+        boolean allowed=hanshan()?host!=null && host.endsWith(".hstc.edu.cn"):"www.hltz.net".equalsIgnoreCase(host);
+        return "https".equals(u.getScheme()) && allowed
+            && u.getUserInfo()==null && (u.getPort()==-1 || u.getPort()==443);
+    }
+    private void show()throws IOException{
+        MainActivity a=WeekRefresh.instance.screen;
+        if(active!=null || a==null || a.isFinishing() || a.isDestroyed() || Schools.school(a)!=(hanshan()?1:0)){close();return;}
+        if(!hanshan())try(Scanner sc=new Scanner(a.getAssets().open("HualiWeb.js"),"UTF-8")){
+            script=sc.useDelimiter("\\A").next();
+        }
+        active=this;
+        Shell ui=new Shell(a,Shell.isDark(a));
+        dialog=new Dialog(a);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setOwnerActivity(a);
+        dialog.setOnDismissListener(d->close());
+        dialog.setCanceledOnTouchOutside(false);
+        LinearLayout root=ui.column(),bar=new LinearLayout(a);
+        root.setBackgroundColor(ui.bg);
+        int pad=ui.dp(12);
+        TextView title=new TextView(a);Shell.type(title,16,ui.ink);
+        title.setText(hanshan()?"智慧韩园 · 韩山师范学院":"华立教务  ·  www.hltz.net");title.setPadding(pad,pad,pad,0);root.addView(title);
+        info=new TextView(a);Shell.type(info,14,ui.ink);info.setPadding(pad,pad,pad,pad);root.addView(info);
+        web=new WebView(a);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+        Button cancel=new Button(a),reload=new Button(a);resume=new Button(a);
+        cancel.setText(hanshan()?"关闭":"取消");reload.setText("重载");resume.setText(hanshan()?"打开教务系统":task.equals("grades")?"继续查询":"继续同步");
+        for(Button b:new Button[]{cancel,reload,resume}){
+            ui.style(b);bar.addView(b,new LinearLayout.LayoutParams(0,ui.dp(48),b==resume?2:1));
+        }
+        bar.setPadding(pad,pad,pad,pad);root.addView(bar);
+        cancel.setOnClickListener(v->close());reload.setOnClickListener(v->web.loadUrl(home()));
+        resume.setEnabled(false);resume.setOnClickListener(v->{
+            if(hanshan())web.loadUrl("https://jwgl.hstc.edu.cn/");else read();
+        });
+        WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);s.setAllowContentAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);s.setUseWideViewPort(true);s.setLoadWithOverviewMode(true);
+        s.setBuiltInZoomControls(true);s.setDisplayZoomControls(false);
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
+                return r.isForMainFrame()&&!trusted(r.getUrl().toString());
+            }
+            @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
+                generation++;resume.setEnabled(false);
+                if(!trusted(url)){v.stopLoading();info.setText("已阻止跳转至校外站点");return;}
+                info.setText(hanshan()?"可用微信或智慧韩园 App 扫码，也可选账号或短信登录。验证后可尝试打开教务系统。":"请用同一账号完成校方登录和验证码，再点下方继续按钮。");
+            }
+            @Override public void onPageFinished(WebView v,String url){resume.setEnabled(trusted(url));}
+            @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){
+                if(r.isForMainFrame())info.setText("加载失败，请检查网络后重载。");
+            }
+        });
+        dialog.setContentView(root);dialog.show();
+        dialog.getWindow().setLayout(-1,-1);
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        CookieManager.getInstance().removeAllCookies(ok->{if(!done)web.loadUrl(home());});
+    }
+    private void read(){
+        if(done || !trusted(web.getUrl()))return;
+        resume.setEnabled(false);info.setText("正在读取教务数据…");
+        int ticket=++generation;
+        web.evaluateJavascript(script+"('"+task+"')",r->poll(ticket,0));
+    }
+    private void poll(int ticket,int n){
+        if(done || generation!=ticket)return;
+        web.evaluateJavascript("window.__classflowResult && window.__classflowResult.value",r->{
+            if(done || ticket!=generation)return;
+            if("\"wait\"".equals(r) && n<120){UI.postDelayed(()->poll(ticket,n+1),300);return;}
+            if(r!=null && r.startsWith("\"ok:")){
+                try{data=(String)new org.json.JSONTokener(r).nextValue();close();return;}
+                catch(org.json.JSONException ignored){}
+            }
+            info.setText("未读到数据，请确认已登录并完成验证，再点继续。");resume.setEnabled(true);
+        });
+    }
+    private void close(){
+        if(done)return;
+        done=true;
+        try{
+            if(dialog!=null && dialog.isShowing())dialog.dismiss();
+            if(web!=null){
+                if(web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);
+                web.destroy();Schools.clearWebSession();
+            }
+        }finally{if(active==this)active=null;closed.countDown();}
+    }
+}

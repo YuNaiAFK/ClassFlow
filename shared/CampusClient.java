@@ -8,6 +8,12 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 // One immutable school per sync/query, including redirects and follow-up requests.
 public class CampusClient {
+    public static final class VerificationRequired extends IOException {
+        VerificationRequired(){super("请在华立教务网页完成登录验证");}
+    }
+    public static boolean challenge(String page){
+        return page!=null && (page.contains("RANDOMCODE") || page.contains("验证码"));
+    }
     private final int school;
     private final java.util.function.Function<byte[],String> encode;
     public static final int NEPU=3;
@@ -137,8 +143,7 @@ public class CampusClient {
         // Never infer its credential destination from the returned HTML.
         if(school==0){
             check(entry,page);
-            if(html.contains("RANDOMCODE") || html.contains("验证码"))
-                throw new IOException("华立要求验证码，未提交账号密码");
+            if(challenge(html))throw new VerificationRequired();
             base=HUALI;
         }else{
             base=loginBase(secureHome,page,html);
@@ -147,6 +152,7 @@ public class CampusClient {
             encode.apply(password.getBytes(UTF_8));
         String response=request(new URL(base+"/xk/LoginToXk"),
             "loginMethod=LoginToXk&userAccount="+enc(user)+"&userPassword=&encoded="+enc(encoded),page);
+        if(school==0 && challenge(response))throw new VerificationRequired();
         if(response.contains("密码错误"))throw new IOException("校方提示账号或密码错误");
         if(response.contains("userPassword") || response.contains("验证码"))
             throw new IOException("校方未完成登录，可能需要额外验证");

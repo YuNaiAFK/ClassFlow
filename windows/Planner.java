@@ -62,14 +62,20 @@ final class Planner {
         }finally{Files.deleteIfExists(tmp);}
     }
     void clear(){
-        remote.clear();scores.clear();
-        for(String k:List.of("term","synced","owner","school","scoreDate"))p.remove(k);
+        remote.clear();scores.clear();p.keySet().removeIf(k->k.toString().matches("(date|slot)[0-9]+"));
+        for(String k:List.of("term","synced","owner","school","scoreDate","password","weeks","remark"))p.remove(k);
+    }
+    boolean on(String key){return Boolean.parseBoolean(p.getProperty(key,"true"));}
+    int days(){return count("days")==0?127:count("days");}
+    int preferred(){
+        int n=current();
+        return on("weekend") && LocalDate.now().getDayOfWeek().getValue()>=6 && n<(count("weeks")==0?53:count("weeks")) && !start.isAfter(LocalDate.now())?n+1:n;
     }
     int current(){return Math.max(1,Math.min(53,(int)java.time.temporal.ChronoUnit.WEEKS.between(start,LocalDate.now())+1));}
     List<Course> at(int week,int day,int first){
         List<Course> result=new ArrayList<>();
         for(List<Course> list:List.of(remote,local))for(Course c:list)
-            if(c.dayOfWeek==day && c.startSection<=first+1 && c.endSection>=first && ScheduleParser.weekIncluded(c.weeks,week))result.add(c);
+            if(c.dayOfWeek==day && c.startSection<=first+1 && c.endSection>=first && (week==0||ScheduleParser.weekIncluded(c.weeks,week)))result.add(c);
         return result;
     }
     static String weeks(String raw){

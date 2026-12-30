@@ -19,7 +19,7 @@ internal static class Launcher {
                                    "ClassFlow", "runtime-cache");
         string folder = Path.Combine(root, app.ManifestModule.ModuleVersionId.ToString("N"));
         string exe = Path.Combine(folder, Executable);
-        if (File.Exists(exe) && File.Exists(Path.Combine(folder, "app", "ClassFlow.jar"))
+        if (File.Exists(exe) && File.Exists(Path.Combine(folder, "web", "HualiWeb.exe")) && File.Exists(Path.Combine(folder, "app", "ClassFlow.jar"))
                 && File.Exists(Path.Combine(folder, "runtime", "lib", "modules")))
             return exe;
         Directory.CreateDirectory(root);

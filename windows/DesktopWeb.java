@@ -1,0 +1,26 @@
+package com.hltz.classreminder;
+
+import java.nio.file.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+
+final class DesktopWeb {
+    private static Process start(String task)throws IOException{
+        Path root=Path.of(System.getProperty("jpackage.app-path","课表通.exe")).toAbsolutePath().getParent();
+        Path helper=root.resolve("web/HualiWeb.exe");
+        if(!Files.isRegularFile(helper))throw new IOException("内置登录组件缺失，请重新运行单文件版");
+        return new ProcessBuilder(helper.toString(),task).directory(helper.getParent().toFile()).start();
+    }
+    static Process hanshan()throws IOException{return start("hstc");}
+    static WebResult login(boolean grades)throws IOException{
+        String task=grades?"grades":"all";
+        Process p=start(task);
+        try(BufferedReader in=p.inputReader(StandardCharsets.UTF_8)){
+            String data=in.readLine();
+            if(p.waitFor()!=0)throw new IOException("内置登录无法启动，请检查 Microsoft Edge WebView2 运行时");
+            return new WebResult(data,task);
+        }catch(InterruptedException e){
+            Thread.currentThread().interrupt();throw new IOException("网页登录已中止");
+        }finally{if(p.isAlive())p.destroy();}
+    }
+}

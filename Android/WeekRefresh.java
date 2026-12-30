@@ -51,7 +51,7 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
         if(--visible==0 && !a.isChangingConfigurations())pending=true;
     }
     public void onActivityCreated(Activity a,Bundle b){}
-    public void onActivityDestroyed(Activity a){UpdateCheck.destroy(a);if(screen==a)screen=null;}
+    public void onActivityDestroyed(Activity a){HualiWeb.destroy(a);UpdateCheck.destroy(a);if(screen==a)screen=null;}
     public void onActivityPaused(Activity a){UpdateCheck.pause(a);}
     public void onActivitySaveInstanceState(Activity a,Bundle b){}
     public static void fullSyncStarted(){instance.generation++;instance.setBusy(false);}

@@ -19,6 +19,12 @@ class DesktopTest {
     }
     public static void main(String[] args)throws Exception{
         Path dir=Path.of(args[0]);Path file=dir.resolve("test.properties");
+        String encrypted=Services.protect("测试123");
+        assert !encrypted.contains("测试")&&new String(Services.unlock(encrypted)).equals("测试123");
+        String release="{tag_name:'windows-v1.2.0',assets:[{state:'uploaded',size:10,browser_download_url:'https://github.com/YuNaiAFK/ClassFlow/releases/download/windows-v1.2.0/ClassFlow-Windows-1.2.0-x64.exe'}]}";
+        var releases=new org.json.JSONArray("["+release+",{tag_name:'v9.0.0'},{prerelease:true,tag_name:'windows-v3.0.0'}]");
+        assert Services.newest(releases).version().equals("1.2.0");
+        assert Services.newest(new org.json.JSONArray("["+release.replace("github.com","example.com")+"]"))==null;
         Planner model=new Planner(file);
         model.start=LocalDate.now().with(DayOfWeek.MONDAY).minusWeeks(3);
         for(int i=0;i<5;i++){
@@ -29,11 +35,26 @@ class DesktopTest {
         SwingUtilities.invokeAndWait(()->{
             DesktopApp a=new DesktopApp(db);
             try{
+                a.week=4;
+                assert db.on("refresh")&&db.on("weekend")&&db.on("updates");
+                assert db.at(0,1,1).size()==1;
+                assert Services.csv(db.scores).contains("大学英语");
+                LocalDateTime time=db.start.atTime(8,10);
+                db.put("rain",true);
+                a.services.forecast=Services.parseWeather("{hourly:{time:['"+db.start+"T09:00'],precipitation_probability:[70]}}");
+                assert a.services.due(time.minusMinutes(1)).size()==1;
+                assert a.services.due(time).size()==1&&a.services.due(time).isEmpty();
+                db.put("rain",false);
+                find(a,"周日").doClick();assert new Planner(file).days()==63;
+                find(a,"周日").doClick();assert db.days()==127;
                 a.setSize(1100,720);a.addNotify();shot(a,dir.resolve("week.png"));
                 JComboBox<String> schools=new JComboBox<>(DesktopApp.SCHOOLS);
                 JTextField user=new JTextField("test");JPasswordField pass=new JPasswordField("sample");
                 JPanel login=a.schoolForm(schools,user,pass);
-                schools.setSelectedIndex(CampusClient.NEPU);
+                JButton campus=find(login,"智慧韩园 · 统一身份认证");
+                assert !campus.isVisible();
+                schools.setSelectedIndex(1);assert campus.isVisible() && pass.getParent().isVisible();
+                schools.setSelectedIndex(CampusClient.NEPU);assert !campus.isVisible();
                 assert user.getText().isEmpty()&&pass.getPassword().length==0&&!pass.getParent().isVisible();
                 assert schools.getSelectedItem().toString().contains("东北石油大学");
                 schools.setSelectedIndex(0);assert pass.getParent().isVisible();

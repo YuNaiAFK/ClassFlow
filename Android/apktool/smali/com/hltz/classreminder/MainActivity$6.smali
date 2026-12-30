@@ -92,7 +92,7 @@
     .line 1069
     iget-object v1, p0, Lcom/hltz/classreminder/MainActivity$6;->this$0:Lcom/hltz/classreminder/MainActivity;
 
-    const-string v2, "\u767b\u5f55\u6210\u529f\uff0c\u6b63\u5728\u8bfb\u53d6\u5b66\u671f\u4fe1\u606f\u2026"
+    const-string v2, "\u6b63\u5728\u8bfb\u53d6\u5b66\u671f\u4fe1\u606f\u2026"
 
     invoke-static {v1, v2}, Lcom/hltz/classreminder/MainActivity;->access$900(Lcom/hltz/classreminder/MainActivity;Ljava/lang/String;)V
 
@@ -197,6 +197,10 @@
 
     .line 1088
     :cond_0
+    invoke-virtual {v0}, Lcom/hltz/classreminder/SchoolClient;->browserSync()Z
+    move-result v2
+    if-nez v2, :cond_3
+
     const/4 v2, 0x0
 
     :goto_1

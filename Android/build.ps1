@@ -9,7 +9,7 @@ $t=Join-Path $env:TEMP ("ClassFlow-"+[guid]::NewGuid())
 New-Item -Type Directory -Force "$t/classes","$t/dex"|Out-Null
 $j="../shared"
 javac --release 8 -Xlint:-options -encoding UTF-8 -cp $lib -d "$t/api" "$j/Course.java" "$j/WeekInfo.java" "$j/ScheduleParser.java"
-javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$lib;$t/api" -d "$t/classes" Api.java "$j/Feedback.java" AccountPanel.java Schools.java "$j/CampusClient.java" SchoolClient.java Shell.java Tabs.java WeekData.java WeekRefresh.java Releases.java UpdateCheck.java ApkTransfer.java DownloadActivity.java UpdateProvider.java "$j/Score.java" "$j/ScoreParser.java" "$j/ScoreTerms.java" ScoreFilter.java "$j/ScoreStats.java" ScoreSnapshot.java
+javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$lib;$t/api" -d "$t/classes" Api.java HualiWeb.java "$j/WebResult.java" "$j/Feedback.java" AccountPanel.java Schools.java "$j/CampusClient.java" SchoolClient.java Shell.java Tabs.java WeekData.java WeekRefresh.java Releases.java UpdateCheck.java ApkTransfer.java DownloadActivity.java UpdateProvider.java "$j/Score.java" "$j/ScoreParser.java" "$j/ScoreTerms.java" ScoreFilter.java "$j/ScoreStats.java" ScoreSnapshot.java
 javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$t/api;$t/classes" -d "$t/tests" WeekTest.java "$j/ScoreTest.java" "$j/SchoolTest.java" "$j/FeedbackTest.java"
 java -ea -cp "$t/api;$t/classes;$t/tests" com.hltz.classreminder.WeekTest
 java -ea -cp "$t/api;$t/classes;$t/tests" com.hltz.classreminder.ScoreTest
@@ -22,7 +22,9 @@ jar cf "$t/shell.jar" -C "$t/classes" .
 java -cp "$b/lib/d8.jar" com.android.tools.r8.D8 --lib $lib --classpath "$t/api" --min-api 24 --output "$t/dex" "$t/shell.jar"
 Copy-Item "$t/dex/classes.dex" "$t/classes2.dex" -Force
 java -jar "tools/apktool.jar" b -f apktool -o "$t/base.apk"
-jar uf "$t/base.apk" -C $t classes2.dex
+New-Item -Type Directory "$t/assets"|Out-Null
+Copy-Item "$j/HualiWeb.js" "$t/assets/"
+jar uf "$t/base.apk" -C $t classes2.dex -C $t assets/HualiWeb.js
 & "$b/zipalign.exe" -f -p 4 "$t/base.apk" "$t/align.apk"
 
 $dir="$env:LOCALAPPDATA\KbtDebug"

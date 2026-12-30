@@ -68,9 +68,14 @@ public final class Schools {
         if(!portal)return;
         TextView hint=new TextView(host);
         Shell.type(hint,14,ui.ink);
-        hint.setText(current==2?"请先连接东华校园网。仅在教务入口跳转至 HTTPS 登录页后提交密码。":"请使用韩师教务账号登录。如学校要求额外验证，应用会停止同步。");
+        hint.setText(current==2?"请先连接东华校园网。仅在教务入口跳转至 HTTPS 登录页后提交密码。":"智慧韩园支持网页扫码登录，不会自动同步。也可在下方尝试教务账号登录。");
         hint.setPadding(ui.dp(6),ui.dp(12),ui.dp(6),ui.dp(8));
         panel.addView(hint,2);
+        if(current==1){
+            Button b=new Button(host);ui.style(b);b.setText("智慧韩园 · 统一身份认证");
+            b.setOnClickListener(v->HualiWeb.hanshan(host));
+            panel.addView(b,3,new LinearLayout.LayoutParams(-1,-2));
+        }
         if(web(host)){
             hint.setText(CampusClient.WEBVPN_HINT);
             panel.getChildAt(panel.indexOfChild(host.btnSync)+1).setVisibility(View.GONE);

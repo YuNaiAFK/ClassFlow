@@ -2,7 +2,15 @@
 
 在 Android 手機上查看課表、設定上課提醒，並依學期查詢成績。同步課表並成功查詢一次成績後，即使沒有網路，也能查看上次儲存的資料。
 
-**[下載 Android 正式版](https://github.com/YuNaiAFK/ClassFlow/releases/latest)** · **[下載 Windows x64 單檔版](https://github.com/YuNaiAFK/ClassFlow/releases/tag/windows-v1.0.5)** · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues)
+**[下載 Android 正式版](https://github.com/YuNaiAFK/ClassFlow/releases/latest)** · **[下載 Windows x64 單檔版](https://github.com/YuNaiAFK/ClassFlow/releases/tag/windows-v1.1.0)** · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues)
+
+## 華立教務驗證碼
+
+在 Android 4.2.8 或 Windows 1.1.0 同步課表或查詢成績時，若華立教務要求驗證碼，課表通會開啟內建登入視窗。請使用相同的教務帳號，在校方網頁自行完成驗證與登入，再點選「继续同步」或「继续查询」。取消時會保留本機資料。Windows 需要 Microsoft Edge WebView2 執行階段。
+
+## 韓山師範學院｜智慧韓園
+
+選擇韓山師範學院後，點選「智慧韩园 · 统一身份认证」開啟[校方登入頁面](https://hscas.hstc.edu.cn/cas/login)。可使用微信或智慧韓園 App 掃碼，也能改用帳號或簡訊登入。此入口僅供網頁瀏覽，不會沿用微信小程式的登入狀態，也不會自動同步課表或成績。
 
 ## 東北石油大學
 
@@ -10,7 +18,12 @@ Android 在設定中選擇「东北石油大学 · WebVPN」，Windows 則在同
 
 ## Windows 版
 
-從 1.0.5 起，按兩下單一 EXE 即可啟動，不必另裝 Java。首次執行時，程式會將執行環境解壓縮到 %LOCALAPPDATA%\ClassFlow\runtime-cache。舊版 ZIP 仍須完整解壓縮。到「偏好设置」設定第一週的星期一，再點選課表空白格排課。三校的線上登入與同步仍待實際帳號驗證。電腦與手機各自儲存資料，電腦版不儲存密碼。
+從 1.0.5 起，按兩下單一 EXE 即可啟動，不必另裝 Java。首次執行時，程式會將執行環境解壓縮到 %LOCALAPPDATA%\ClassFlow\runtime-cache。舊版 ZIP 仍須完整解壓縮。到「偏好设置」設定第一週的星期一，再點選課表空白格排課。三校的線上登入與同步仍待實際帳號驗證。電腦與手機各自儲存資料，Windows 1.1.0 可選擇「记住登录」，密碼由 Windows 使用者帳戶加密保護。網頁驗證不會儲存新密碼。
+
+- 首次請先同步整學期。記住登入後，開啟程式或切回視窗時會自動更新所選週次。「全部周次」只更新本週。星期篩選會保留，週末預設先顯示下週。
+- 在成績頁雙擊課程查看明細，「导出 CSV」只匯出目前篩選的學期。
+- 上課提醒適用於華立及手動排課，可提前 1–120 分鐘。最小化後仍會提醒，關閉視窗即退出。華立校區的降雨提醒預設關閉，資料來自 [Open-Meteo](https://open-meteo.com/)，也可設定個人的和風天氣 API Host 與金鑰。
+- 外觀預設跟隨系統。程式只檢查 Windows 正式版，下載並驗證後，請退出舊版再執行新的 EXE。
 
 ## 回報問題
 
@@ -23,7 +36,7 @@ Android 在設定中選擇「东北石油大学 · WebVPN」，Windows 則在同
 
 ## 第一次使用
 
-**韓山師範學院與廣州東華職業學院**：選擇學校後，直接輸入教務帳號與密碼，不必手動匯入。僅支援使用相容登入表單的 HTTPS 教務系統，暫不支援驗證碼、統一身分驗證或課程提醒。東華請先連上校園網路，使用校方公布的入口 `http://10.10.0.122/jsxsd`；若未跳轉至受信任的 HTTPS 登入頁，App 不會送出密碼。舊版匯入的資料可在登入前離線查看。
+**韓山師範學院與廣州東華職業學院**：選擇學校後，直接輸入教務帳號與密碼，不必手動匯入。僅支援使用相容登入表單的 HTTPS 教務系統，直接同步暫不支援驗證碼、統一身分驗證或課程提醒。東華請先連上校園網路，使用校方公布的入口 `http://10.10.0.122/jsxsd`；若未跳轉至受信任的 HTTPS 登入頁，App 不會送出密碼。舊版匯入的資料可在登入前離線查看。
 
 > **登入前請注意**：教務帳號與密碼會以未加密的方式儲存在 App 私有空間。請使用個人裝置。關閉自動更新課表不會清除帳密。登入成功後，設定頁只顯示登入狀態。點選「退出登录」並確認後，會清除本機帳密、課表與成績快取，並重新顯示空白登入欄位。
 
@@ -63,7 +76,7 @@ Android 在設定中選擇「东北石油大学 · WebVPN」，Windows 則在同
 
 兩個平台共用 [shared](shared/) 的教務連線、資料解析與回報範本。請保留此目錄，並從專案根目錄執行下列指令。
 
-- [windows](windows/)：在 Windows x64 安裝 JDK 21 與 PowerShell 7.4 以上，執行 `pwsh -File ./windows/build.ps1`。首次建置會下載 FlatLaf。使用 Windows 內建的 .NET Framework 編譯單檔啟動程式，產出的單一 EXE 位於 `windows/releases/`。
+- [windows](windows/)：在 Windows x64 安裝 JDK 21 與 PowerShell 7.4 以上，執行 `pwsh -File ./windows/build.ps1`。首次建置會下載 FlatLaf、JNA、JSON-java 和 WebView2 SDK，並共用 Android 的 WeekData 與 WeekTest。使用 Windows 內建的 .NET Framework 編譯單檔啟動程式，產出的單一 EXE 位於 `windows/releases/`。
 - [Android](Android/)：以既有 APK 為基礎，使用 Apktool、Smali 與 Java 建置。根目錄的 [build.ps1](build.ps1) 仍可用來建置 Android 版。
 
 <details>

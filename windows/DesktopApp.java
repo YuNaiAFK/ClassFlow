@@ -21,6 +21,10 @@ public class DesktopApp extends JFrame {
     static final Font FONT=new Font("Microsoft YaHei UI",0,14);
     final Planner db;
     boolean dark,busy;
+    final Services services;
+    final javax.swing.Timer spin=new javax.swing.Timer(55,e->repaint());
+    boolean system(){return !List.of("dark","light").contains(db.get("theme"));}
+    JCheckBox remember;
     JTextField monday;
     JSpinner size;
     int tab,week,filter;
@@ -28,7 +32,7 @@ public class DesktopApp extends JFrame {
     String status="";
     DesktopApp(Planner model){
         super("课表通  ·  ClassFlow");
-        db=model;week=db.current();
+        db=model;services=new Services(this);week=db.preferred();
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setIconImage(new ImageIcon(getClass().getResource("/icon.png")).getImage());
         setMinimumSize(new Dimension(920,620));
@@ -39,7 +43,7 @@ public class DesktopApp extends JFrame {
     }
     Color tone(int light,int night){return new Color(dark?night:light);}
     void theme(){
-        dark=db.get("theme").equals("dark");
+        dark=system()?Services.night():db.get("theme").equals("dark");
         if(dark)FlatDarkLaf.setup();else FlatLightLaf.setup();
         UIManager.put("defaultFont",FONT);
         UIManager.put("Button.arc",15);UIManager.put("Component.arc",12);
@@ -49,6 +53,7 @@ public class DesktopApp extends JFrame {
         bg=tone(0xf3f6f9,0x12181f);paper=tone(0xffffff,0x1d2630);
         ink=tone(0x182d39,0xf2f7fc);muted=tone(0x586d7c,0xb0c2d1);
         accent=tone(0x006d69,0x76e3cf);tint=tone(0xdaf3ee,0x184643);line=tone(0xe4ebef,0x35424e);
+        accent=Services.accent(dark,accent);tint=Services.mix(paper,accent,dark?.18:.12);
         Color field=tone(0xf6f9fb,0x273541);
         for(String key:List.of("TextField","PasswordField","FormattedTextField","TextArea","ComboBox","Spinner","List","Table","TableHeader")){
             UIManager.put(key+".background",new javax.swing.plaf.ColorUIResource(key.equals("Table")||key.equals("List")?paper:field));
@@ -95,13 +100,18 @@ public class DesktopApp extends JFrame {
     void save(){
         try{db.save();}catch(IOException e){message("无法保存本地数据，请检查文件夹权限和剩余空间。");}
     }
+    long changed;
+    final javax.swing.Timer transition=new javax.swing.Timer(16,e->{
+        if(System.nanoTime()-changed>=150000000)((javax.swing.Timer)e.getSource()).stop();
+        repaint();
+    });
     void navigate(int next){
+        if(isShowing()&&next!=tab){changed=System.nanoTime();transition.restart();}
         if(next!=2){monday=null;size=null;}
         tab=next;draw();
     }
-    void changeMode(boolean night){
-        if(dark==night)return;
-        db.put("theme",night?"dark":"light");
+    void changeMode(String mode){
+        db.put("theme",mode);
         save();
         theme();
         draw();
@@ -125,13 +135,34 @@ public class DesktopApp extends JFrame {
         user.add(text(db.get("owner").isEmpty()?"本地课表":SCHOOLS[db.count("school")],14,ink));
         user.add(text(db.get("synced").isEmpty()?"未同步教务数据":"同步于 "+db.get("synced"),12,muted));
         side.add(user,"South");root.add(side,"West");
-        JPanel main=panel(new BorderLayout(0,19));pad(main,24,25);root.add(main);
+        JPanel main=new JPanel(new BorderLayout(0,19)){
+            public void paint(Graphics graphics){
+                if(!transition.isRunning()){super.paint(graphics);return;}
+                float t=Math.clamp((System.nanoTime()-changed)/150000000f,0f,1f);
+                Graphics2D g=(Graphics2D)graphics.create();
+                g.setComposite(AlphaComposite.SrcOver.derive(.62f+.38f*t));
+                g.translate(0,Math.round(5*(1-t)*(1-t)));super.paint(g);g.dispose();
+            }
+        };main.setOpaque(false);pad(main,24,25);root.add(main);
         JPanel head=panel(new BorderLayout());head.add(text(NAV[tab],25,ink));
         JPanel actions=row();
         if(tab==0)actions.add(button("＋  添加课程",false,()->editor(null,1,1)));
+        if(tab==0&&!db.get("date1").isEmpty()){
+            JButton refresh=button(week==0?"刷新本周":"刷新第 "+week+" 周",false,()->sync(false,true,false));
+            refresh.setEnabled(!busy);actions.add(refresh);
+        }
+        if(tab==1&&!db.scores.isEmpty())actions.add(button("导出 CSV",false,()->services.export(new ScoreTerms(db.scores).select(filter))));
         if(tab<2){
             JButton sync=button(busy?"正在连接…":tab==0?"同步课表":"查询成绩",true,()->sync(tab==1));
-            sync.setEnabled(!busy);actions.add(sync);
+            if(busy)sync.setIcon(new Icon(){
+                public int getIconWidth(){return 18;}
+                public int getIconHeight(){return 18;}
+                public void paintIcon(Component c,Graphics g,int x,int y){
+                    Graphics2D b=(Graphics2D)g.create();b.setColor(ink);b.setStroke(new BasicStroke(2));
+                    b.drawArc(x+2,y+2,14,14,(int)(-System.currentTimeMillis()/3%360),270);b.dispose();
+                }
+            });
+            sync.setDisabledIcon(sync.getIcon());sync.setEnabled(!busy);actions.add(sync);
         }
         head.add(actions,"East");main.add(head,"North");
         main.add(tab==0?schedule():tab==1?grades():settings());
@@ -143,25 +174,39 @@ public class DesktopApp extends JFrame {
         }
         setContentPane(root);revalidate();repaint();
     }
-    void changeWeek(int target){week=Math.clamp(target,1,53);draw();}
+    void changeWeek(int target){week=Math.clamp(target,0,53);draw();}
     JPanel schedule(){
         JPanel page=panel(new BorderLayout(0,15));
-        LocalDate mon=db.start.plusWeeks(week-1);
+        LocalDate mon=db.start.plusWeeks((week==0?db.current():week)-1);
         JPanel tools=panel(new BorderLayout());JPanel left=row();
         left.add(button("‹",false,()->changeWeek(week-1)));
-        String[] names=new String[53];for(int i=0;i<53;i++)names[i]="第 "+(i+1)+" 周";
-        JComboBox<String> weeks=new JComboBox<>(names);weeks.setSelectedIndex(week-1);
-        weeks.addActionListener(e->changeWeek(weeks.getSelectedIndex()+1));left.add(weeks);
+        String[] names=new String[54];names[0]="全部周次";for(int i=0;i<53;i++)names[i+1]="第 "+(i+1)+" 周";
+        JComboBox<String> weeks=new JComboBox<>(names);weeks.setSelectedIndex(week);
+        weeks.addActionListener(e->changeWeek(weeks.getSelectedIndex()));left.add(weeks);
         left.add(button("›",false,()->changeWeek(week+1)));left.add(button("本周",false,()->changeWeek(db.current())));
         tools.add(left,"West");
-        tools.add(text((db.get("term").isEmpty()?"":db.get("term")+"   ·   ")+mon.getYear()+" 年   "+DATE.format(mon)+" — "+DATE.format(mon.plusDays(6)),14,muted),"East");
-        page.add(tools,"North");
-        JPanel grid=card(paper,24);grid.setLayout(new GridLayout(0,8,5,5));pad(grid,9,9);
+        tools.add(text((db.get("term").isEmpty()?"":db.get("term")+"   ·   ")+(week==0?"":mon.getYear()+" 年   "+DATE.format(mon)+" — "+DATE.format(mon.plusDays(6))),14,muted),"East");
+        JPanel options=panel(new BorderLayout(0,10));options.add(tools,"North");
+        JPanel days=panel(new GridLayout(1,7,6,0));int mask=db.days();
+        for(int i=0;i<7;i++){
+            int bit=1<<i;
+            JButton b=button(DAYS[i],false,()->{
+                if(mask==bit){message("请至少保留一天。");return;}
+                db.put("days",mask^bit);save();draw();
+            });
+            b.setMargin(new Insets(3,6,3,6));
+            if((mask&bit)!=0){b.setBackground(tint);b.setForeground(accent);}
+            b.setToolTipText("显示或隐藏"+DAYS[i]);days.add(b);
+        }
+        options.add(days);
+        if(db.get("rain").equals("true")&&db.count("school")==0)options.add(text(services.outlook(),13,muted),"South");page.add(options,"North");
+        JPanel grid=card(paper,24);grid.setLayout(new GridLayout(0,Integer.bitCount(mask)+1,5,5));pad(grid,9,9);
         JLabel mark=text("节次",13,muted);mark.setHorizontalAlignment(0);grid.add(mark);
         for(int d=0;d<7;d++){
-            LocalDate date=mon.plusDays(d);boolean today=date.equals(LocalDate.now());
+            if((mask&(1<<d))==0)continue;
+            LocalDate date=mon.plusDays(d);boolean today=week!=0&&date.equals(LocalDate.now());
             JPanel h=card(today?tint:paper,14);h.setLayout(new GridLayout(2,1));pad(h,5,0);
-            JLabel day=text(DAYS[d],15,today?accent:ink),num=text(DATE.format(date),12,today?accent:muted);
+            JLabel day=text(DAYS[d],15,today?accent:ink),num=text(week==0?"":DATE.format(date),12,today?accent:muted);
             day.setHorizontalAlignment(0);num.setHorizontalAlignment(0);h.add(day);h.add(num);grid.add(h);
         }
         int end=12;
@@ -169,8 +214,13 @@ public class DesktopApp extends JFrame {
         for(Course c:db.local)end=Math.max(end,c.endSection);
         int font=db.get("size").isEmpty()?14:db.count("size");
         for(int n=1;n<=end;n+=2){
-            JLabel sec=text(n+" – "+(n+1)+" 节",14,muted);sec.setHorizontalAlignment(0);grid.add(sec);
+            JLabel sec=text(n+" – "+(n+1)+" 节",14,muted);sec.setHorizontalAlignment(0);JPanel slotLabel=panel(new GridLayout(0,1));slotLabel.add(sec);
+            if(!db.get("slot"+n).isEmpty()||(n<13&&db.count("school")==0)){
+                JLabel at=text(db.get("slot"+n).isEmpty()?Services.TIMES[n/2]:db.get("slot"+n),12,muted);at.setHorizontalAlignment(0);slotLabel.add(at);
+            }
+            grid.add(slotLabel);
             for(int d=1;d<=7;d++){
+                if((mask&(1<<(d-1)))==0)continue;
                 int day=d,slot=n;
                 List<Course> items=db.at(week,d,n);
                 JPanel cell;
@@ -196,8 +246,25 @@ public class DesktopApp extends JFrame {
                 cell.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));grid.add(cell);
             }
         }
-        grid.setPreferredSize(new Dimension(700,(1+(end+1)/2)*(font*3+28)+20));
+        grid.addComponentListener(new ComponentAdapter(){
+            public void componentResized(ComponentEvent event){
+                int height=font*3+28;
+                for(Component cell:grid.getComponents())if(cell instanceof JPanel box)
+                    for(Component child:box.getComponents())if(child instanceof JTextArea label){
+                        int width=Math.max(35,box.getWidth()-16);
+                        int lines=Math.ceilDiv(label.getFontMetrics(label.getFont()).stringWidth(label.getText()),width);
+                        height=Math.max(height,Math.min(5,lines)*label.getFontMetrics(label.getFont()).getHeight()+32);
+                    }
+                Dimension target=new Dimension(640,(grid.getComponentCount()/(Integer.bitCount(mask)+1))*height+20);
+                if(!target.equals(grid.getPreferredSize())){grid.setPreferredSize(target);grid.revalidate();}
+            }
+        });
+        grid.setPreferredSize(new Dimension(640,(1+(end+1)/2)*(font*3+28)+20));
         JScrollPane scroll=new JScrollPane(grid);scroll.setBorder(null);scroll.getViewport().setBackground(bg);scroll.getVerticalScrollBar().setUnitIncrement(26);page.add(scroll);
+        if(!db.get("remark").isBlank()){
+            JLabel remark=text("备注  ·  "+db.get("remark"),13,muted);
+            remark.setToolTipText(db.get("remark"));page.add(remark,"South");
+        }
         if(db.local.isEmpty()&&db.remote.isEmpty()){
             JPanel welcome=card(tint,15);pad(welcome,9,16);
             welcome.add(text("点击空白格开始排课，或从教务系统同步整学期课表。",14,accent));
@@ -230,7 +297,7 @@ public class DesktopApp extends JFrame {
     }
     void editor(Course old,int d,int n){
         JTextField name=new JTextField(old==null?"":old.name,15),room=new JTextField(old==null?"":old.room),teacher=new JTextField(old==null?"":old.teacher);
-        JTextField spans=new JTextField(old==null?""+week:old.weeks);
+        JTextField spans=new JTextField(old==null?""+(week==0?db.current():week):old.weeks);
         JComboBox<String> day=new JComboBox<>(DAYS);day.setSelectedIndex(d-1);
         JSpinner first=new JSpinner(new SpinnerNumberModel(n,1,30,1)),last=new JSpinner(new SpinnerNumberModel(old==null?n+1:old.endSection,1,30,1));
         JPanel p=form("课程名称",name,"上课地点",room,"授课老师",teacher,"星期",day,"开始节次",first,"结束节次",last,"周次（如 1-8,10,12）",spans);
@@ -264,16 +331,23 @@ public class DesktopApp extends JFrame {
             public boolean isCellEditable(int r,int c){return false;}
         };
         for(Score s:rows)model.addRow(new Object[]{s.name,s.score,s.credit,s.gpa,s.nature,s.term});
-        JTable t=new JTable(model);t.setRowHeight(45);t.setShowHorizontalLines(true);t.setGridColor(line);t.setAutoCreateRowSorter(true);
+        JTable t=new JTable(model);t.addMouseListener(new MouseAdapter(){
+            public void mouseClicked(MouseEvent e){
+                int n=t.rowAtPoint(e.getPoint());if(n<0||e.getClickCount()!=2)return;
+                Score s=rows.get(t.convertRowIndexToModel(n));
+                JTextArea detail=new JTextArea(s.name+"\n"+s.term+"  "+s.nature+"  "+s.examType+"\n成绩 "+s.score+"    学分 "+s.credit+"    绩点 "+s.gpa);
+                detail.setEditable(false);JOptionPane.showMessageDialog(DesktopApp.this,detail,"成绩详情",-1);
+            }
+        });t.setRowHeight(45);t.setShowHorizontalLines(true);t.setGridColor(line);t.setAutoCreateRowSorter(true);
         DefaultTableCellRenderer renderer=new DefaultTableCellRenderer();renderer.putClientProperty("html.disable",true);
         t.setDefaultRenderer(Object.class,renderer);t.getColumnModel().getColumn(0).setPreferredWidth(245);
         t.getColumnModel().getColumn(5).setPreferredWidth(135);
         JScrollPane scroll=new JScrollPane(t);scroll.getViewport().setBackground(paper);scroll.setBorder(null);body.add(scroll);
-        p.add(text("上次查询  "+db.get("scoreDate")+"    ·    平均绩点按学分加权计算",13,muted),"South");
+        p.add(text("上次查询  "+db.get("scoreDate")+"    ·    平均绩点按学分加权计算    ·    双击查看详情",13,muted),"South");
         return p;
     }
     void feedback(){
-        String link=Feedback.link("Windows 1.0.5");
+        String link=Feedback.link("Windows 1.1.0");
         String[] choices={"前往 GitHub","复制链接","取消"};
         int answer=JOptionPane.showOptionDialog(this,Feedback.NOTICE,"问题反馈",-1,-1,null,choices,choices[0]);
         if(answer==0){
@@ -287,16 +361,33 @@ public class DesktopApp extends JFrame {
             }catch(IllegalStateException ex){message("剪贴板正在使用，请稍后重试。");}
         }
     }
+    JCheckBox toggle(String label,String key){
+        JCheckBox b=new JCheckBox(label,key.equals("rain")?db.get(key).equals("true"):db.on(key));
+        b.setOpaque(false);b.setForeground(ink);
+        b.addActionListener(e->{db.put(key,b.isSelected());save();if(key.equals("weekend"))week=db.preferred();});
+        return b;
+    }
     JPanel settings(){
         JPanel page=panel(new BorderLayout());JPanel body=card(paper,20);pad(body,20,24);page.add(body,"North");
-        JPanel modes=panel(new GridLayout(1,2,8,0));
-        modes.add(button("浅色",!dark,()->changeMode(false)));
-        modes.add(button("深色",dark,()->changeMode(true)));
+        JPanel modes=panel(new GridLayout(1,3,4,0));
+        modes.add(button("跟随系统",system(),()->changeMode("system")));
+        modes.add(button("浅色",!system()&&!dark,()->changeMode("light")));
+        modes.add(button("深色",!system()&&dark,()->changeMode("dark")));
         if(monday==null)monday=new JTextField(db.start.toString());
         else SwingUtilities.updateComponentTreeUI(monday);
-        if(size==null)size=new JSpinner(new SpinnerNumberModel(db.get("size").isEmpty()?14:db.count("size"),12,22,1));
+        if(size==null)size=new JSpinner(new SpinnerNumberModel(db.get("size").isEmpty()?14:db.count("size"),10,22,1));
         else SwingUtilities.updateComponentTreeUI(size);
-        JPanel fields=form("外观（即时生效）",modes,"课表字号",size,"第一周的星期一（年-月-日）",monday,"本机数据",button("打开数据文件夹",false,()->{
+        for(Component c:modes.getComponents())((JButton)c).setMargin(new Insets(5,2,5,2));
+        JPanel font=panel(new BorderLayout());font.add(size);font.add(button("恢复默认",false,()->size.setValue(14)),"East");
+        JSpinner lead=new JSpinner(new SpinnerNumberModel(db.count("lead")==0?20:db.count("lead"),1,120,1));
+        lead.addChangeListener(e->{db.put("lead",lead.getValue());save();});
+        JCheckBox rain=toggle("华立降雨提醒 · 提前 60 分钟","rain");rain.setEnabled(db.count("school")==0);
+        JPanel fields=form("外观（即时生效）",modes,"课表字号",font,
+            toggle("周末自动显示下一周","weekend"),toggle("打开时自动刷新课表","refresh"),
+            toggle("上课提醒 · 提前分钟数","remind"),lead,
+            rain,button("降雨数据源  ·  "+(db.get("weatherHost").isEmpty()?"Open-Meteo":"和风天气"),false,services::weatherSettings),
+            toggle("启动时检查正式版更新","updates"),button("检查更新",false,()->services.updates(true)),
+            db.get("password").isEmpty()?"教务账号":"已登录 · "+SCHOOLS[db.count("school")],button("同步整学期课表",false,()->sync(false)),"第一周的星期一（年-月-日）",monday,"本机数据",button("打开数据文件夹",false,()->{
             try{Files.createDirectories(db.file.getParent());Desktop.getDesktop().open(db.file.getParent().toFile());}
             catch(IOException ex){message("无法打开数据文件夹");}
         }));
@@ -308,22 +399,29 @@ public class DesktopApp extends JFrame {
                 LocalDate day=LocalDate.parse(monday.getText().trim());if(day.getDayOfWeek()!=DayOfWeek.MONDAY)throw new IllegalArgumentException();
                 db.start=day;
             }catch(Exception e){message("请选择星期一，例如 2026-09-07。");return;}
-            db.put("size",size.getValue());save();week=db.current();status="设置已保存";draw();
+            db.put("size",size.getValue());save();week=db.preferred();status="设置已保存";draw();
         }));
-        JButton clear=button("清除教务数据",false,()->{
+        JButton clear=button(db.get("password").isEmpty()?"清除教务数据":"退出登录",false,()->{
             if(JOptionPane.showConfirmDialog(this,"清除已同步的课表、成绩和账号？手动添加的课程会保留。","清除教务数据",0)==0){
                 db.clear();filter=0;save();status="已清除教务数据";draw();
             }
-        });clear.setEnabled(!busy);buttons.add(clear);body.add(buttons,"South");
+        });clear.setEnabled(!busy);buttons.add(clear);
+        if(!db.get("password").isEmpty())buttons.add(button("仅忘记密码",false,()->{
+            if(!busy){db.p.remove("password");save();status="已忘记密码，保留本地课表和成绩";draw();}
+        }));
+        body.add(buttons,"South");
         JPanel report=card(tint,16);pad(report,12,18);
         report.add(text(Feedback.HINT,14,accent));
         report.add(button("问题反馈",true,this::feedback),"East");
         JPanel middle=panel(new BorderLayout());middle.add(report,"North");page.add(middle);
         JPanel notes=panel(new GridLayout(0,1,5,8));pad(notes,20,0);
-        notes.add(text("课表通   /   Windows  1.0.5",16,ink));
-        notes.add(text("账号与学习数据保存在当前 Windows 用户目录。密码不写入磁盘。",14,muted));
-        notes.add(text("修改开学日期会调整本地课程对应的日历日期。",14,muted));
-        page.add(notes,"South");return page;
+        notes.add(text("课表通   /   Windows  1.1.0",16,ink));
+        notes.add(text("勾选记住登录后，密码由当前 Windows 用户加密保存。退出登录可清除。",14,muted));
+        notes.add(text("最小化后仍可提醒，关闭窗口即退出。提醒按华立节次时间，仅适用于华立及手动课程。",14,muted));
+        page.add(notes,"South");
+        JPanel wrap=panel(new BorderLayout());JScrollPane sc=new JScrollPane(page);
+        sc.getViewport().setBackground(bg);sc.setBorder(null);sc.getVerticalScrollBar().setUnitIncrement(24);wrap.add(sc);
+        return wrap;
     }
     JPanel schoolForm(JComboBox<String> school,JTextField user,JPasswordField password){
         JPanel login=panel(new BorderLayout(0,10));
@@ -335,13 +433,29 @@ public class DesktopApp extends JFrame {
         web.add(text("webvpn.nepu.edu.cn",15,accent),"North");
         web.add(text("在浏览器中完成校方认证。如有扫码选项，请本人扫码。",13,ink));
         center.add(web,"web");login.add(center);
-        JLabel hint=text("",13,muted);login.add(hint,"South");
+        JLabel hint=text("",13,muted);
+        JPanel footer=panel(new BorderLayout(0,8));
+        JButton campus=button("智慧韩园 · 统一身份认证",false,()->{});
+        campus.addActionListener(event->{
+            try{
+                Process child=DesktopWeb.hanshan();
+                campus.setEnabled(false);
+                child.onExit().thenAccept(p->SwingUtilities.invokeLater(()->{
+                    campus.setEnabled(true);
+                    if(p.exitValue()!=0)message("请检查 Microsoft Edge WebView2 运行时。");
+                }));
+            }catch(IOException ex){message(ex.getMessage());}
+        });
+        remember=new JCheckBox("记住登录，允许自动刷新（仅限个人电脑）");footer.add(remember);footer.add(hint,"North");footer.add(campus,"South");login.add(footer,"South");
         Runnable update=()->{
             int index=school.getSelectedIndex();
+            campus.setVisible(index==1);remember.setVisible(index!=CampusClient.NEPU);
+            Window popup=SwingUtilities.getWindowAncestor(login);
+            if(popup instanceof JDialog)popup.pack();
             cards.show(center,index==CampusClient.NEPU?"web":"account");
             hint.setText(switch(index){
-                case 0->"仅通过学校 HTTPS 站点登录，密码不会保存。";
-                case 1->"韩师登录尚待校内验证，暂不支持微信或验证码。";
+                case 0->"仅通过学校 HTTPS 站点登录。";
+                case 1->"下方可扫码登录智慧韩园，仅供网页查看，不会自动同步。";
                 case CampusClient.NEPU->"点击确定打开 WebVPN。暂不支持自动同步课表和成绩。";
                 default->"请连接东华校园网。若无 HTTPS 登录页，无法同步。";
             });
@@ -349,52 +463,97 @@ public class DesktopApp extends JFrame {
         update.run();school.addActionListener(e->{password.setText("");user.setText("");update.run();});
         return login;
     }
-    void sync(boolean grades){
+    void autoRefresh(){
+        if(db.on("refresh")&&!db.get("date1").isBlank()&&!db.get("password").isEmpty()&&!db.get("term").isEmpty())sync(false,true,true);
+    }
+    void sync(boolean grades){sync(grades,false,false);}
+    void sync(boolean grades,boolean partial,boolean auto){
         if(busy)return;
         JComboBox<String> school=new JComboBox<>(SCHOOLS);school.setSelectedIndex(db.count("school"));
         JTextField user=new JTextField(db.get("owner"),16);JPasswordField password=new JPasswordField(16);
         JPanel login=schoolForm(school,user,password);
-        String title=grades?"查询成绩":"同步整学期课表";
+        int target=week==0?db.current():week;
+        String title=grades?"查询成绩":partial?"刷新第 "+target+" 周":"同步整学期课表";
+        String termBefore=db.get("term"),stored=db.get("password");
+        String date=db.get("date"+target);
+        if(partial&&date.isBlank()){if(!auto)message("请先同步整学期课表，并选择校历范围内的周次。");return;}
+        if(stored.isBlank()){
         if(JOptionPane.showConfirmDialog(this,login,title,2,-1)!=0)return;
         if(school.getSelectedIndex()==CampusClient.NEPU){
             try{Desktop.getDesktop().browse(java.net.URI.create(CampusClient.WEBVPN));}
             catch(IOException | UnsupportedOperationException | SecurityException e){message("请在浏览器打开 "+CampusClient.WEBVPN);}
             return;
         }
+        }
         String id=user.getText().trim();int index=school.getSelectedIndex();
-        char[] secret=password.getPassword();password.setText("");
+        boolean keep=!stored.isEmpty()||remember.isSelected();
+        char[] secret;
+        try{secret=stored.isEmpty()?password.getPassword():Services.unlock(stored);}
+        catch(RuntimeException|LinkageError e){db.p.remove("password");save();status="登录信息失效，请重新登录。";draw();return;}
+        password.setText("");
         if(id.isEmpty()||secret.length==0){Arrays.fill(secret,'\0');message("请输入账号和密码。");return;}
         boolean different=!db.get("owner").isEmpty() && (db.count("school")!=index || !db.get("owner").equals(id));
+        if(different&&partial){Arrays.fill(secret,(char)0);message("切换账号请先同步整学期课表。");return;}
         if(different&&JOptionPane.showConfirmDialog(this,"切换账号成功后，旧账号的课表和成绩将被清除。继续？","更换账号",0)!=0){Arrays.fill(secret,'\0');return;}
-        busy=true;status="正在连接"+SCHOOLS[index]+"…";draw();
+        busy=true;spin.start();status="正在连接"+SCHOOLS[index]+"…";draw();
         new SwingWorker<Void,Void>(){
-            List<Course> courses;List<Score> scores;String term;LocalDate start;
+            List<Course> courses;List<Score> scores;String term,encrypted="",mode;List<WeekInfo> weeks;ScheduleParser.KbResult page;LocalDate start;
             protected Void doInBackground()throws Exception{
                 CampusClient client=new CampusClient(index,Base64.getEncoder()::encodeToString);
-                try{client.login(id,new String(secret));}finally{Arrays.fill(secret,'\0');}
+                WebResult web=null;
+                try{
+                    client.login(id,new String(secret));
+                    if(keep)encrypted=stored.isEmpty()?Services.protect(new String(secret)):stored;
+                }
+                catch(CampusClient.VerificationRequired challenge){
+                    Arrays.fill(secret,'\0');
+                    if(auto)throw new IOException("需要验证码，请手动刷新");
+                    encrypted=stored;
+                    SwingUtilities.invokeLater(()->{status="请在内置华立教务窗口完成登录，再点击继续。";draw();});
+                    web=DesktopWeb.login(grades);
+                }finally{Arrays.fill(secret,'\0');}
                 if(grades){
-                    scores=ScoreParser.parse(client.fetchScores(""));
+                    scores=ScoreParser.parse(web==null?client.fetchScores(""):web.html);
                     if(scores.stream().noneMatch(s->!s.name.isBlank()&&!s.score.isBlank()))throw new IOException("未识别到有效成绩");
                 }else{
-                    String html=client.fetchMainNew();term=ScheduleParser.extractXnxq(html);
-                    String mode=ScheduleParser.extractSjms(html);
+                    String html=web==null?client.fetchMainNew():web.main;term=ScheduleParser.extractXnxq(html);
+                    mode=ScheduleParser.extractSjms(html);
                     if(term.isBlank()||mode.isBlank())throw new IOException("未识别到学期信息");
-                    start=LocalDate.parse(ScheduleParser.extractWeeks(html).getFirst().date).with(DayOfWeek.MONDAY);
-                    courses=ScheduleParser.parseKbHtml(client.fetchKbHtml(mode,term,"all")).courses;
-                    if(courses.isEmpty())throw new IOException("未识别到整学期课表");
+                    weeks=ScheduleParser.extractWeeks(html);
+                    if(partial&&(!term.equals(termBefore)||target>weeks.size()||!weeks.get(target-1).date.equals(date)))
+                        throw new IOException("校历已变化，请同步整学期课表");
+                    start=LocalDate.parse(weeks.getFirst().date).with(DayOfWeek.MONDAY);
+                    String raw=web==null?client.fetchKbHtml(mode,term,partial?date:"all"):web.html;
+                    page=ScheduleParser.parseKbHtml(raw);
+                    courses=page.courses;
+                    if(courses.isEmpty()&&(!partial||web!=null||page.rows.isEmpty()||raw.contains("item-box")))throw new IOException("未识别到课表");
+                    if(partial&&web!=null)courses=courses.stream().filter(c->ScheduleParser.weekIncluded(c.weeks,target)).toList();
                 }
                 return null;
             }
             protected void done(){
-                busy=false;
+                busy=false;spin.stop();
                 try{
                     get();
                     if(different){db.clear();filter=0;}
+                    if(partial)courses=WeekData.merge(db.remote,courses,target,weeks.size());
+                    db.put("password",encrypted);
                     db.put("school",index);db.put("owner",id);
                     String now=LocalDateTime.now().format(DateTimeFormatter.ofPattern("MM-dd HH:mm"));
                     if(grades){db.scores=new ArrayList<>(scores);filter=0;db.put("scoreDate",now);}
-                    else{db.remote=new ArrayList<>(courses);db.start=start;db.put("term",term);db.put("synced",now);week=db.current();}
-                    status=title+"成功";save();
+                    else{
+                        db.remote=new ArrayList<>(courses);db.put("synced",now);
+                        if(!partial){
+                            db.put("remark",page.remark);
+                            db.p.keySet().removeIf(k->k.toString().matches("slot[0-9]+"));
+                            for(var row:page.rows)if(row.timeText.matches("([01]?[0-9]|2[0-3]):[0-5][0-9]-.+"))db.put("slot"+row.startSection,row.timeText);
+                            db.start=start;db.put("term",term);db.put("weeks",weeks.size());
+                            db.p.keySet().removeIf(k->k.toString().matches("date[0-9]+"));
+                            for(WeekInfo w:weeks)db.put("date"+w.index,w.date);
+                            monday=null;week=db.preferred();
+                        }
+                    }
+                    status=title+"成功"+(keep&&encrypted.isEmpty()?"。网页登录不保存密码。":"");save();
                 }catch(Exception ex){
                     Throwable cause=ex.getCause();
                     String reason=cause instanceof IOException&&cause.getMessage()!=null&&cause.getMessage().matches("^[\\u4e00-\\u9fa5].{0,60}$")?cause.getMessage():"请检查网络和学校登录方式";
@@ -408,7 +567,7 @@ public class DesktopApp extends JFrame {
         SwingUtilities.invokeLater(()->{
             try{
                 Path dir=Path.of(System.getenv("LOCALAPPDATA"),"ClassFlow");
-                new DesktopApp(new Planner(dir.resolve("planner.properties"))).setVisible(true);
+                DesktopApp app=new DesktopApp(new Planner(dir.resolve("planner.properties")));app.setVisible(true);app.services.start();
             }catch(Exception e){JOptionPane.showMessageDialog(null,"课表通启动失败："+e.getMessage());System.exit(1);}
         });
     }

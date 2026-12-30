@@ -8,6 +8,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 // Standalone JVM: all HTTPS requests are served in memory.
 class HualiTest {
     static int requests;
+    static boolean challenge;
     static class Fixture extends HttpURLConnection {
         Fixture(URL u){super(u);}
         public void connect(){}
@@ -18,6 +19,7 @@ class HualiTest {
         public InputStream getInputStream(){
             requests++;
             assert url.getHost().equals("www.hltz.net") && url.getPath().startsWith("/hlzy_jsxsd/");
+            if(challenge)return new ByteArrayInputStream("请输入验证码".getBytes(UTF_8));
             String reply=switch(method+" "+url.getPath().substring("/hlzy_jsxsd".length())){
                 case "GET /framework/xsMainV.htmlx" -> "<form action='/hlzy_jsxsd/xk/LoginToXk'><input name='userAccount'><input name='userPassword'><input name='encoded'></form>";
                 case "POST /xk/LoginToXk" -> "ok";
@@ -42,6 +44,13 @@ class HualiTest {
         assert course.name.equals("数学") && course.weeks.equals("第1-16周");
         assert ScoreParser.parse(client.fetchScores("")).getFirst().score.equals("90");
         assert requests==6;
+        challenge=true;
+        try{client.login("sample","sample");throw new AssertionError();}
+        catch(CampusClient.VerificationRequired expected){assert requests==7;}
+        String data="ok:"+URLEncoder.encode(main,UTF_8)+"|"+URLEncoder.encode(kb,UTF_8);
+        assert new WebResult(data,"all").html.equals(kb);
+        try{new WebResult(null,"grades");throw new AssertionError();}
+        catch(IOException expected){}
         System.out.println("Huali login, timetable and grade fixtures passed");
     }
 }

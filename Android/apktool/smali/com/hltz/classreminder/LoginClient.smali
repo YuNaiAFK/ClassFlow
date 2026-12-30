@@ -484,8 +484,11 @@
     .line 32
     invoke-static {v0}, Lcom/hltz/classreminder/LoginClient;->readAll(Ljava/net/HttpURLConnection;)Ljava/lang/String;
 
+    move-result-object v1
     .line 33
     invoke-virtual {v0}, Ljava/net/HttpURLConnection;->disconnect()V
+
+    invoke-static {v1}, Lcom/hltz/classreminder/SchoolClient;->checkPage(Ljava/lang/String;)V
 
     .line 35
     new-instance v0, Ljava/lang/StringBuilder;
@@ -605,6 +608,8 @@
 
     .line 49
     invoke-virtual {p2}, Ljava/net/HttpURLConnection;->disconnect()V
+
+    invoke-static {p1}, Lcom/hltz/classreminder/SchoolClient;->checkPage(Ljava/lang/String;)V
 
     .line 51
     const-string p2, "\u8be5\u8d26\u53f7\u4e0d\u5b58\u5728\u6216\u5bc6\u7801\u9519\u8bef"

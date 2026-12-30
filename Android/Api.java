@@ -22,7 +22,7 @@ class Store {
 }
 class LoginClient {
     native String fetchMainNew(); native String fetchScores(String term);
-    native String login(String account,String password);
+    native String login(String account,String password) throws java.io.IOException;
     native String fetchKbHtml(String sjms,String term,String date);
 }
 class ReminderScheduler { static native int scheduleAll(Context context); }

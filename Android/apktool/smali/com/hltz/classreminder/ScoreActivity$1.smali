@@ -85,7 +85,7 @@
     .line 289
     iget-object v1, p0, Lcom/hltz/classreminder/ScoreActivity$1;->this$0:Lcom/hltz/classreminder/ScoreActivity;
 
-    const-string v2, "\u767b\u5f55\u6210\u529f\uff0c\u6b63\u5728\u62c9\u53d6\u6210\u7ee9\u2026"
+    const-string v2, "\u6b63\u5728\u62c9\u53d6\u6210\u7ee9\u2026"
 
     invoke-static {v1, v2}, Lcom/hltz/classreminder/ScoreActivity;->access$000(Lcom/hltz/classreminder/ScoreActivity;Ljava/lang/String;)V
 
