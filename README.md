@@ -2,7 +2,7 @@
 
 在 Android 手機上查看每週課表、設定上課提醒，並查詢成績。此版本對應特定學校的教務系統（www.hltz.net），不支援其他學校的帳號。
 
-**[下載 Android 測試版](https://github.com/YuNaiAFK/ClassFlow/releases/tag/v4.1.13)** · Android 7.0 以上 · 介面以簡體中文為主
+**[下載 Android 正式版](https://github.com/YuNaiAFK/ClassFlow/releases/latest)** · Android 7.0 以上 · 介面以簡體中文為主
 
 ## 第一次使用
 
