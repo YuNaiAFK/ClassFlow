@@ -2,7 +2,7 @@
 
 在 Android 手機上查看課表、設定上課提醒，並依學期查詢成績。同步課表並成功查詢一次成績後，即使沒有網路，也能查看上次儲存的資料。
 
-**[下載 Android 正式版](https://github.com/YuNaiAFK/ClassFlow/releases/latest)** · **[下載 Windows x64 便攜版](https://github.com/YuNaiAFK/ClassFlow/releases/tag/windows-v1.0.3)** · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues)
+**[下載 Android 正式版](https://github.com/YuNaiAFK/ClassFlow/releases/latest)** · **[下載 Windows x64 便攜版](https://github.com/YuNaiAFK/ClassFlow/releases/tag/windows-v1.0.4)** · [歷次更新](https://github.com/YuNaiAFK/ClassFlow/releases) · [回報問題](https://github.com/YuNaiAFK/ClassFlow/issues)
 
 ## 東北石油大學
 

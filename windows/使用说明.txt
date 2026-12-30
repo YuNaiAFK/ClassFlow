@@ -1,4 +1,4 @@
-﻿课表通  Windows 1.0.3（x64）
+﻿课表通  Windows 1.0.4（x64）
 
 请先完整解压，双击「课表通.exe」。app 和 runtime 文件夹必须与 exe 放在一起，无需安装 Java。
 

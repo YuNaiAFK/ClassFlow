@@ -751,7 +751,7 @@
 
     if-eqz v1, :cond_2
 
-    const-string v1, "\u7b2c[0-9,\uff0c\\-]+\u5468"
+    const-string v1, "(\u7b2c[0-9,\uff0c\\-]+\u5468)"
 
     invoke-static {p0, v1}, Lcom/hltz/classreminder/ScheduleParser;->firstMatch(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 

@@ -150,7 +150,7 @@ public class ScheduleParser {
         course.room = cleanRoom(firstMatch(str, "item1\\.png'>([^<]*)</span>"));
         course.weeks = firstMatch(str, "item3\\.png'>([^<]*)</span>");
         if (course.weeks.isEmpty()) {
-            course.weeks = firstMatch(str, "第[0-9,，\\-]+周");
+            course.weeks = firstMatch(str, "(第[0-9,，\\-]+周)");
         }
         String strFirstMatch = firstMatch(str, "星期(.)");
         if (strFirstMatch.isEmpty()) {

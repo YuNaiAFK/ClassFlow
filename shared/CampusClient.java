@@ -13,6 +13,7 @@ public class CampusClient {
     public static final int NEPU=3;
     public static final String WEBVPN="https://webvpn.nepu.edu.cn/";
     public static final String WEBVPN_HINT="请在校方网页选择统一身份认证。如有扫码选项，请本人扫码。暂不支持自动同步课表和成绩。";
+    private static final String HUALI="https://www.hltz.net/hlzy_jsxsd";
     static final String DONGHUA="http://10.10.0.122/jsxsd";
     private final URL entry;
     private URL secureHome;
@@ -24,7 +25,7 @@ public class CampusClient {
         this.encode=encode;
         try{
             switch(school){
-                case 0:entry=new URL("https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx");break;
+                case 0:entry=new URL(HUALI+"/framework/xsMainV.htmlx");break;
                 case 1:entry=new URL("https://jwgl.hstc.edu.cn/");break;
                 case 2:entry=new URL(DONGHUA);break;
                 default:throw new IllegalArgumentException("未知学校");
@@ -132,7 +133,16 @@ public class CampusClient {
         catch(javax.net.ssl.SSLException | ConnectException | SocketTimeoutException e){
             throw new IOException(school==0?"无法连接华立教务，未提交密码":school==2?"无法连接东华教务，请检查校园网和安全连接。未提交密码":"无法安全连接韩师教务，未提交密码");
         }
-        base=loginBase(secureHome,page,html);
+        // Huali uses a fixed context path, as in the Android LoginClient.
+        // Never infer its credential destination from the returned HTML.
+        if(school==0){
+            check(entry,page);
+            if(html.contains("RANDOMCODE") || html.contains("验证码"))
+                throw new IOException("华立要求验证码，未提交账号密码");
+            base=HUALI;
+        }else{
+            base=loginBase(secureHome,page,html);
+        }
         String encoded=encode.apply(user.getBytes(UTF_8))+"%%%"+
             encode.apply(password.getBytes(UTF_8));
         String response=request(new URL(base+"/xk/LoginToXk"),
