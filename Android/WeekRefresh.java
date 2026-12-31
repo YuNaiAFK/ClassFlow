@@ -93,7 +93,6 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
                     html=web.html;
                 }else{
                     SchoolClient client=new SchoolClient(school);
-                    client.setInteractive(manual);
                     client.login(user,password);
                     if(!manual&&client.browserSync())throw new java.io.IOException("需要网页验证，请手动刷新");
                     html=client.fetchKbHtml(sjms,term,date);
@@ -136,10 +135,7 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
                     if(ticket!=generation)return;
                     setBusy(false);
                     if(manual)UpdateCheck.failure(a,Feedback.Operation.WEEK,e);
-                    else if(CampusClient.needsHstcWeb(school,e)){
-                        Feedback.record(Feedback.Operation.WEEK,e);
-                        Toast.makeText(a,"已保留课表，请手动刷新完成韩山师范学院网页验证",Toast.LENGTH_LONG).show();
-                    }else if(vpn||"需要网页验证，请手动刷新".equals(e.getMessage())){
+                    else if(vpn||"需要网页验证，请手动刷新".equals(e.getMessage())){
                         Feedback.record(Feedback.Operation.WEEK,e);
                         Toast.makeText(a,"网页刷新失败，已保留课表。请重新登录，或在问题反馈发送匿名日志",Toast.LENGTH_LONG).show();
                     }

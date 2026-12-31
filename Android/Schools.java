@@ -9,7 +9,7 @@ import java.util.*;
 public final class Schools {
     static final String HSTC="hstc", ORIGINAL="hltz", LAN="campus122";
     static final String[] IDS={ORIGINAL,HSTC,LAN,"nepu","hfzy","custom"};
-    static final String[] NAMES={"华立教务 · www.hltz.net","韩山师范学院 · jwgl.hstc.edu.cn","广州东华职业学院 · 10.10.0.122","东北石油大学 · WebVPN","合肥职业技术学院 · WebVPN","自定义教务网址"};
+    static final String[] NAMES={"华立教务 · www.hltz.net","韩山师范学院 · 智慧韩园","广州东华职业学院 · 10.10.0.122","东北石油大学 · WebVPN","合肥职业技术学院 · WebVPN","自定义教务网址"};
     static SharedPreferences prefs(Context c){return PrivateStore.get(c);}
     static int selected(SharedPreferences p){
         String id=p.getString("school",p.contains("lastSync")||!p.getString("account","").isEmpty()||p.contains("grades.v1")?ORIGINAL:"custom");
@@ -101,6 +101,7 @@ public final class Schools {
                     confirmOwner(host,result,false,()->{
                         if(ticket!=WeekRefresh.instance.generation||host.isDestroyed())return;
                         SharedPreferences.Editor session=prefs(host).edit().putString("webOwner",marker);
+                        if(school==1)session.remove("account").remove("password");
                         if(snapshot!=null)session.putString("grades.v1",snapshot);
                         session.apply();
                         if(schedule){
@@ -134,6 +135,7 @@ public final class Schools {
         b.setOnClickListener(v->openWeb(ui.a));return b;
     }
     static String owner(SharedPreferences p){
+        if(selected(p)==1&&!p.contains("webOwner")&&!p.getString("account","").isEmpty())return p.getString("account","");
         if(CampusClient.isWeb(selected(p)))return "web:"+IDS[selected(p)]+p.getString("webOwner","");
         return p.getBoolean("portalImported",false)?p.getString("portalProfile",""):p.getString("account","");
     }
@@ -180,16 +182,11 @@ public final class Schools {
         if(!portal)return;
         TextView hint=new TextView(host);
         Shell.type(hint,14,ui.ink);
-        hint.setText(current==2?"请先连接东华校园网。仅在教务入口跳转至 HTTPS 登录页后提交密码。":"智慧韩园支持网页扫码登录，不会自动同步。也可在下方尝试教务账号登录。");
+        if(current==2)hint.setText("请先连接东华校园网。仅在教务入口跳转至 HTTPS 登录页后提交密码。");
         hint.setPadding(ui.dp(6),ui.dp(12),ui.dp(6),ui.dp(8));
         panel.addView(hint,2);
-        if(current==1){
-            Button b=new Button(host);ui.style(b);b.setText("智慧韩园 · 统一身份认证");
-            b.setOnClickListener(v->HualiWeb.hanshan(host));
-            panel.addView(b,3,new LinearLayout.LayoutParams(-1,-2));
-        }
         if(web(host)){
-            hint.setText(current==CampusClient.CUSTOM?CampusClient.GUIDE:CampusClient.WEBVPN_HINT+" 将保留网页会话以便刷新。换账号请先退出登录。");
+            hint.setText(current==1?CampusClient.HSTC_HINT:current==CampusClient.CUSTOM?CampusClient.GUIDE:CampusClient.WEBVPN_HINT+" 将保留网页会话以便刷新。换账号请先退出登录。");
             panel.getChildAt(panel.indexOfChild(host.btnSync)+1).setVisibility(View.GONE);
             host.btnSync.setVisibility(View.GONE);
             panel.addView(webButton(ui),3,new LinearLayout.LayoutParams(-1,-2));

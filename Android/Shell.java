@@ -293,7 +293,7 @@ public final class Shell {
     LinearLayout webPage(){
         LinearLayout page=column();page.setPadding(dp(14),dp(24),dp(14),dp(16));
         TextView title=new TextView(a);type(title,20,ink);title.setText(Schools.NAMES[Schools.school(a)]);
-        TextView info=new TextView(a);type(info,15,ink);info.setText(Schools.school(a)==CampusClient.CUSTOM?CampusClient.GUIDE:CampusClient.WEBVPN_HINT);
+        TextView info=new TextView(a);type(info,15,ink);info.setText(Schools.school(a)==1?CampusClient.HSTC_HINT:Schools.school(a)==CampusClient.CUSTOM?CampusClient.GUIDE:CampusClient.WEBVPN_HINT);
         info.setPadding(0,dp(12),0,dp(18));page.addView(title);page.addView(info);
         page.addView(Schools.webButton(this),-1,-2);return page;
     }

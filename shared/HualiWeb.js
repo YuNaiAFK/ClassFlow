@@ -129,7 +129,7 @@
     const huali=location.origin==="https://www.hltz.net" && location.pathname.startsWith("/hlzy_jsxsd/");
     const preset=huali&&school===0&&!tableLogin;
     const custom=school===5;
-    const vpn = custom || school===3 || school===4 || (school===1 && tableLogin && task!=="grades");
+    const vpn = custom || school===3 || school===4 || (school===1 && task!=="grades");
     const direct=tableLogin||school===1||school===2;
     const suffix = school===3 ? ".nepu.edu.cn" : ".htc.edu.cn";
     if (custom ? location.protocol!=="https:" || location.origin!==site : direct ? location.protocol!=="https:" || !(school===0?location.hostname==="www.hltz.net":school===1?location.hostname.endsWith(".hstc.edu.cn"):
@@ -191,11 +191,18 @@
                 return false;
             }
         }
+        if(school===1){
+            const text=(document.body?.innerText||"").trim();
+            if(/^(?:(?:403|412)\s*[-:]?\s*)?(?:Forbidden\b|Access Denied\b|禁止访问|拒绝访问|访问被拒绝)/i.test(text))return "denied";
+            if(location.hostname==="hscas.hstc.edu.cn"){
+                return /登录成功|认证成功|已成功登录|已经登录|已登录|Log In Successful|successfully logged/i.test(text)?"academic":false;
+            }
+        }
         docs.forEach(identify);
         if(owners.size>1){window.__classflowResult={value:"identity"};return true;}
         const hstcJsxsd=school===1&&docs.some(d=>/\/(?:\w+_)?jsxsd\/|\/framework\/xsMainV/i.test(d.URL||""));
         const detected=(huali&&!direct)||hstcJsxsd?null:readTables(docs);
-        if(detected){
+        if(detected&&(school!==1||tableLogin||detected.schedule||detected.grades||detected.missingDate)){
             window.__classflowTablePortal=true;
             const links=[];
             for(const doc of docs)for(const a of doc.querySelectorAll("a[href]")){
@@ -255,8 +262,9 @@
             }
             if(path&&gradeTable)break;
             link=link||Array.from(doc.querySelectorAll("a[href]")).find(a=>
-                /^(教务系统|教务管理系统|教学管理系统|本科教务系统)$/.test(a.textContent.trim())&&
+                /^(教务系统|教务管理系统|教学管理系统|本科教务系统|教务系统（学生端）|教务管理系统（学生端）)$/.test(a.textContent.trim())&&
                 ((a.origin===location.origin&&(a.pathname!==location.pathname||a.search!==location.search))||
+                 (school===1&&a.origin==="https://jwgl.hstc.edu.cn"&&location.hostname!=="webvpn.hstc.edu.cn")||
                  (school===3&&location.hostname==="webvpn.nepu.edu.cn"&&a.origin==="https://jwgl.webvpn.nepu.edu.cn")));
         }
         if(!gradeTable&&!path){

@@ -24,7 +24,7 @@ async function check(school,task,tables,calendar="第一周：2026-09-07"){
     return window.__classflowResult.value;
 }
 async function huali(school,aggregate,proxy=false){
-    const location=new URL(school===1?"https://jwgl.hstc.edu.cn/jsxsd/framework/xsMainV.htmlx":proxy?"https://webvpn.example.edu.cn/https/route/jsxsd/framework/xsMainV.htmlx":"https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx");
+    const location=new URL(school===1&&proxy?"https://webvpn.hstc.edu.cn/https/example/jsxsd/framework/xsMainV.htmlx":school===1?"https://jwgl.hstc.edu.cn/jsxsd/framework/xsMainV.htmlx":proxy?"https://webvpn.example.edu.cn/https/route/jsxsd/framework/xsMainV.htmlx":"https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx");
     const window={},calls=[];
     const document={URL:location.href,body:{innerText:""},querySelector:()=>null,querySelectorAll:()=>[]};
     const terms=["2026-2027-1","2025-2026-2","2025-2026-1","2024-2025-2"];
@@ -53,7 +53,7 @@ async function huali(school,aggregate,proxy=false){
         return {url:url.href,ok:true,text:async()=>text};
     };
     const run=vm.runInNewContext(source,{location,document,URL,window,fetch,DOMParser});
-    assert(run("all",school,school===1,location.origin));
+    assert(run("all",school,false,location.origin));
     await new Promise(done=>setImmediate(done));
     const result=decodeURIComponent(window.__classflowResult.value);
     assert.match(result,/^ok:.*item-box.*dataList/);
@@ -61,7 +61,19 @@ async function huali(school,aggregate,proxy=false){
     assert.deepEqual(calls,aggregate?["",terms[0],terms[3]]:["",...terms]);
 }
 (async()=>{
-    for(const aggregate of [true,false])await huali(5,aggregate,true);
+    function hstc(host,innerText,login=false){
+        const location=new URL("https://"+host+"/");
+        const document={URL:location.href,body:{innerText},querySelector:()=>login?{}:null,querySelectorAll:()=>[]};
+        const run=vm.runInNewContext(source,{location,document,URL,window:{}});
+        return run("all",1,false,null);
+    }
+    assert.equal(hstc("hscas.hstc.edu.cn","登录成功"),"academic");
+    assert.equal(hstc("hscas.hstc.edu.cn","账号登录",true),false);
+    assert.equal(hstc("hscas.hstc.edu.cn","扫码登录"),false);
+    assert.equal(hstc("jwgl.hstc.edu.cn","Forbidden\nYou don't have permission"),"denied");
+    assert.equal(hstc("webvpn.hstc.edu.cn","403 Forbidden"),"denied");
+    assert.equal(hstc("hscas.hstc.edu.cn.example.org","登录成功"),false);
+    for(const aggregate of [true,false])for(const school of [1,5])await huali(school,aggregate,true);
     for(const id of [0,1,5])for(const aggregate of [true,false])await huali(id,aggregate);
     for(const id of [0,1,2,3,4,5]){
         for(const t of [list,grid]){

@@ -9,9 +9,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 // One immutable school per sync/query, including redirects and follow-up requests.
 public class CampusClient {
     static final String HSTC_HOME="https://jwgl.hstc.edu.cn/";
-    static boolean needsHstcWeb(int school,Throwable error){
-        return school==1&&error instanceof Feedback.PageFailure&&((Feedback.PageFailure)error).direct412;
-    }
     public static final class TableLogin extends IOException {
         public final String home;
         TableLogin(URL site){super("请在校方网页完成乘方教务登录");home=site.toString();}
@@ -107,14 +104,16 @@ public class CampusClient {
         }catch(IllegalArgumentException ignored){}
         return false;
     }
-    public static boolean isWeb(int school){return school==NEPU||school==HFZY||school==CUSTOM;}
+    public static boolean isWeb(int school){return school==1||school==NEPU||school==HFZY||school==CUSTOM;}
     public static String portal(int school){
         switch(school){
+            case 1:return "https://hscas.hstc.edu.cn/cas/login";
             case NEPU:return WEBVPN;
             case HFZY:return "https://hfzy.vpn.htc.edu.cn:10443/https/webvpn3fcd2ad6ffa12167dd64a6226077d35a/rod_hz_home/index";
             default:throw new IllegalArgumentException("该学校未配置 WebVPN");
         }
     }
+    static final String HSTC_HINT="先登录智慧韩园，再进入教务系统。校外访问受限时将尝试 WebVPN。登录后自动同步课表和各学期成绩。";
     public static final String WEBVPN_HINT="请先登录 WebVPN，再登录教务系统。若未跳转，请点开教务入口。完成后自动同步课表和成绩。";
     private static final String HUALI="https://www.hltz.net/hlzy_jsxsd";
     static final String DONGHUA="http://10.10.0.122/jsxsd";
@@ -129,7 +128,7 @@ public class CampusClient {
         try{
             switch(school){
                 case 0:entry=new URL(HUALI+"/framework/xsMainV.htmlx");break;
-                case 1:entry=new URL(HSTC_HOME);break;
+                case 1:throw new IllegalArgumentException("请使用智慧韩园统一认证");
                 case 2:entry=new URL(DONGHUA);break;
                 default:throw new IllegalArgumentException("未知学校");
             }

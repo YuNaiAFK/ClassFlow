@@ -51,8 +51,10 @@ public class SchoolTest {
             try{CampusClient.address(bad);throw new AssertionError();}catch(IllegalArgumentException ok){}
         }
         assert CampusClient.isWeb(4)&&CampusClient.isWeb(3)&&!CampusClient.isWeb(2);
+        assert CampusClient.isWeb(1)&&CampusClient.portal(1).equals("https://hscas.hstc.edu.cn/cas/login");
         assert CampusClient.portal(3).equals(CampusClient.WEBVPN);
         assert CampusClient.portal(4).equals("https://hfzy.vpn.htc.edu.cn:10443/https/webvpn3fcd2ad6ffa12167dd64a6226077d35a/rod_hz_home/index");
+        try{new CampusClient(1,b->"");throw new AssertionError();}catch(IllegalArgumentException expected){}
         try{new CampusClient(4,b->"");throw new AssertionError();}
         catch(IllegalArgumentException expected){}
         URL campus=new URL(CampusClient.DONGHUA);

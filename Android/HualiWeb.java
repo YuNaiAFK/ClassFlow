@@ -35,9 +35,18 @@ final class HualiWeb {
     private int phase(String url){
         String host=Uri.parse(url).getHost();
         if(host!=null&&host.matches("(?i)(sso|cas|hscas|auth|authserver|ids|idp)[.].*"))return PageFailure.AUTH;
-        if(gatewayPage(url)||site==null&&school>=3&&host!=null&&host.matches("(?i)(webvpn|vpn)[0-9]*[.].*"))
+        if(gatewayPage(url)||site==null&&(school>=3||school==1)&&host!=null&&host.matches("(?i)(webvpn|vpn)[0-9]*[.].*"))
             return PageFailure.VPN;
         return PageFailure.ACADEMIC;
+    }
+    private static final String VPN="https://webvpn.hstc.edu.cn/";
+    private void hstcDenied(String url,int status){
+        generation++;resume.setEnabled(false);
+        if(!usedGateway&&"jwgl.hstc.edu.cn".equals(Uri.parse(url).getHost())){
+            usedGateway=true;web.loadUrl(VPN);return;
+        }
+        problem(status);
+        info.setText("校方拒绝访问，请确认网络及校方授权后重试。已保留本地数据。");
     }
     private void problem(int reason){
         if(done)return;
@@ -139,7 +148,7 @@ final class HualiWeb {
                 return "https".equals(uri.getScheme())&&uri.getUserInfo()==null&&uri.getHost()!=null
                     &&(tableHome!=null?(school==0?uri.getHost().equals("www.hltz.net"):school==1?uri.getHost().endsWith(".hstc.edu.cn"):
                         uri.getHost().equals("jwc.gzdhxy.com")||uri.getHost().equals("10.10.0.122")):
-                        uri.getHost().endsWith(school==3?".nepu.edu.cn":".htc.edu.cn"))
+                        uri.getHost().endsWith(school==1?".hstc.edu.cn":school==3?".nepu.edu.cn":".htc.edu.cn"))
                     &&(uri.getPort()==-1||uri.getPort()==443||("hfzy.vpn.htc.edu.cn".equals(uri.getHost())&&uri.getPort()==10443));
             }catch(IllegalArgumentException invalid){return false;}
         }
@@ -177,7 +186,11 @@ final class HualiWeb {
         }
         bar.setPadding(pad,pad,pad,pad);root.addView(bar);
         cancel.setOnClickListener(v->close());reload.setOnClickListener(v->{
-            if(site!=null&&gatewayPage(web.getUrl()))enterSite();
+            if(school==1){
+                if(usedGateway){web.loadUrl(VPN);return;}
+                if(stage==PageFailure.AUTH){entered=true;web.loadUrl(CampusClient.HSTC_HOME);}
+                else{usedGateway=true;web.loadUrl(VPN);}
+            }else if(site!=null&&gatewayPage(web.getUrl()))enterSite();
             else if(!vpnHome.isEmpty()){entered=false;usedGateway=true;web.loadUrl(vpnHome);}
             else web.loadUrl(home());
         });
@@ -205,6 +218,16 @@ final class HualiWeb {
                 generation++;resume.setEnabled(false);
                 if(!trusted(url)){v.stopLoading();problem(PageFailure.BLOCK);return;}
                 failure=null;stage=phase(url);
+                if(school==1){
+                    String host=Uri.parse(url).getHost();
+                    usedGateway|="webvpn.hstc.edu.cn".equals(host);
+                    entered|="jwgl.hstc.edu.cn".equals(host);
+                    title.setText("韩山师范学院 · "+host);
+                    reload.setText(usedGateway?"VPN":stage==PageFailure.AUTH?"教务":"VPN");
+                    info.setText(usedGateway?"请完成校方验证，在 WebVPN 中打开教务系统。":stage==PageFailure.AUTH?
+                        "请登录智慧韩园，认证成功后若未跳转，请点「教务」。":task.equals("all")?"登录后自动同步课表和各学期成绩。":"仅刷新选中周。");
+                    return;
+                }
                 if(site!=null){
                     title.setText("https://"+Uri.parse(url).getAuthority());
                     boolean gateway=gatewayPage(url);
@@ -224,6 +247,9 @@ final class HualiWeb {
             }
             @Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse response){
                 if(r.isForMainFrame()&&response.getStatusCode()>=400){
+                    if(school==1&&(response.getStatusCode()==403||response.getStatusCode()==412)){
+                        hstcDenied(r.getUrl().toString(),response.getStatusCode());return;
+                    }
                     problem(response.getStatusCode()<=599?response.getStatusCode():PageFailure.RESPONSE);
                 }
             }
@@ -259,6 +285,10 @@ final class HualiWeb {
         boolean gateway=!entered&&gatewayPage(url);
         web.evaluateJavascript(script+"('"+task+"',"+school+","+(tableHome!=null)+","+origin+","+gateway+")",r->{
             if(done||ticket!=generation)return;
+            if(school==1&&"\"denied\"".equals(r)){hstcDenied(url,PageFailure.RESPONSE);return;}
+            if(school==1&&"\"academic\"".equals(r)&&!entered&&!usedGateway){
+                entered=true;web.loadUrl(CampusClient.HSTC_HOME);return;
+            }
             if(gateway&&"\"enter\"".equals(r)){enterSite();return;}
             if((portal()||preset())&&!"true".equals(r)){resume.setEnabled(true);scan(ticket);return;}
             if(preset()||site!=null&&"www.hltz.net".equals(Uri.parse(site).getHost()))

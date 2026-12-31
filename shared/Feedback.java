@@ -23,10 +23,8 @@ final class Feedback {
             "连接超时","证书或安全连接失败","无法建立连接","网络中断","网页跳转失败","代理认证失败",
             "服务器响应异常","不支持的网址协议","需要身份验证"};
         final String code;
-        final boolean direct412;
         PageFailure(int stage,int reason){
             super(describe(stage,reason));
-            direct412=stage==DIRECT&&reason==412;
             code="E14-"+subcode(reason)+" "+getMessage();
         }
         private static String subcode(int reason){

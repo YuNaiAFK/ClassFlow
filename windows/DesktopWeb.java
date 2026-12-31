@@ -18,7 +18,6 @@ final class DesktopWeb {
         if(status==2)return new PageFailure(PageFailure.INIT,PageFailure.START);
         return PageFailure.fromExit(status);
     }
-    static Process hanshan()throws IOException{return start("hstc");}
     static WebResult login(boolean grades)throws IOException{
         String task=grades?"grades":"all";
         WebResult result=receive(start(task),grades?task:"both");
@@ -29,9 +28,7 @@ final class DesktopWeb {
         String task=grades?"grades":"all";
         String host=java.net.URI.create(url).getHost();
         String route=school==1?"hstc":school==2?("10.10.0.122".equals(host)?"lan":"dh"):"hltz";
-        WebResult result=receive(start(route+":"+task),school==1&&!grades?"both":task);
-        if(school==1&&!grades&&result.main.isEmpty())throw result.failure();
-        return result;
+        return receive(start(route+":"+task),task);
     }
     // Keep the last blank WebView alive for session-only cookies. Closing the
     // pipe (including JVM exit) closes it; no cookies are exported to Java.
