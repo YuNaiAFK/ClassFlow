@@ -111,9 +111,10 @@ final class HualiWeb {
         }finally{UI.post(flow::close);}
         if(flow.failure!=null&&flow.data==null)throw flow.failure;
         if(background&&flow.data==null)throw new IOException("请重新确认网页账号");
-        WebResult result=new WebResult(flow.data,CampusClient.isWeb(school)?(task.equals("all")?"both":"weekly"):
+        boolean hstcSync=school==1&&home!=null&&!task.equals("grades");
+        WebResult result=new WebResult(flow.data,CampusClient.isWeb(school)||hstcSync?(task.equals("all")?"both":"weekly"):
             flow.preset()&&task.equals("all")?"both":task);
-        if(flow.preset()&&task.equals("all")&&result.main.isEmpty())throw result.failure();
+        if((flow.preset()||hstcSync)&&task.equals("all")&&result.main.isEmpty())throw result.failure();
         return result;
     }
     static void destroy(Activity a){
@@ -213,7 +214,7 @@ final class HualiWeb {
                         info.setText("请完成校方认证，若未自动跳转，请点「教务」。");return;
                     }
                 }
-                info.setText(partial()?"请打开另一项，或保存已读取的数据":tableHome!=null?"请登录乘方并打开学期课表或成绩查询":CampusClient.isWeb(school)&&!task.equals("all")?"确认登录后仅刷新选中周，不更新成绩。":site!=null?"请在校方网站登录后打开课表和成绩页":portal()?CampusClient.WEBVPN_HINT:hanshan()?"可用微信或智慧韩园 App 扫码，也可选账号或短信登录。验证后可尝试打开教务系统。":"请用同一账号完成校方登录，验证后将自动同步。");
+                info.setText(partial()?"请打开另一项，或保存已读取的数据":school==1&&tableHome!=null?"请用同一账号在韩山师范学院完成验证，登录后自动读取。":tableHome!=null?"请登录乘方并打开学期课表或成绩查询":CampusClient.isWeb(school)&&!task.equals("all")?"确认登录后仅刷新选中周，不更新成绩。":site!=null?"请在校方网站登录后打开课表和成绩页":portal()?CampusClient.WEBVPN_HINT:hanshan()?"可用微信或智慧韩园 App 扫码，也可选账号或短信登录。验证后可尝试打开教务系统。":"请用同一账号完成校方登录，验证后将自动同步。");
             }
             @Override public void onPageFinished(WebView v,String url){
                 if(failure!=null)return;

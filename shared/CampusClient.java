@@ -8,6 +8,10 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 // One immutable school per sync/query, including redirects and follow-up requests.
 public class CampusClient {
+    static final String HSTC_HOME="https://jwgl.hstc.edu.cn/";
+    static boolean needsHstcWeb(int school,Throwable error){
+        return school==1&&error instanceof Feedback.PageFailure&&((Feedback.PageFailure)error).direct412;
+    }
     public static final class TableLogin extends IOException {
         public final String home;
         TableLogin(URL site){super("请在校方网页完成乘方教务登录");home=site.toString();}
@@ -125,7 +129,7 @@ public class CampusClient {
         try{
             switch(school){
                 case 0:entry=new URL(HUALI+"/framework/xsMainV.htmlx");break;
-                case 1:entry=new URL("https://jwgl.hstc.edu.cn/");break;
+                case 1:entry=new URL(HSTC_HOME);break;
                 case 2:entry=new URL(DONGHUA);break;
                 default:throw new IllegalArgumentException("未知学校");
             }

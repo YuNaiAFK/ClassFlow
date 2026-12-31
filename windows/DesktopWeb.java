@@ -29,7 +29,9 @@ final class DesktopWeb {
         String task=grades?"grades":"all";
         String host=java.net.URI.create(url).getHost();
         String route=school==1?"hstc":school==2?("10.10.0.122".equals(host)?"lan":"dh"):"hltz";
-        return receive(start(route+":"+task),task);
+        WebResult result=receive(start(route+":"+task),school==1&&!grades?"both":task);
+        if(school==1&&!grades&&result.main.isEmpty())throw result.failure();
+        return result;
     }
     // Keep the last blank WebView alive for session-only cookies. Closing the
     // pipe (including JVM exit) closes it; no cookies are exported to Java.

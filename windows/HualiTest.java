@@ -15,7 +15,10 @@ class HualiTest {
         public void disconnect(){}
         public boolean usingProxy(){return false;}
         public OutputStream getOutputStream(){return OutputStream.nullOutputStream();}
-        public int getResponseCode(){return 200;}
+        public int getResponseCode(){
+            if(url.getHost().equals("jwgl.hstc.edu.cn")){assert method.equals("GET");return 412;}
+            return 200;
+        }
         public InputStream getInputStream(){
             requests++;
             assert url.getHost().equals("www.hltz.net") && url.getPath().startsWith("/hlzy_jsxsd/");
@@ -36,6 +39,13 @@ class HualiTest {
         URL.setURLStreamHandlerFactory(protocol->"https".equals(protocol)?new URLStreamHandler(){
             protected URLConnection openConnection(URL url){return new Fixture(url);}
         }:null);
+        try{new CampusClient(1,Base64.getEncoder()::encodeToString).login("sample","sample");throw new AssertionError();}
+        catch(Feedback.PageFailure failure){
+            assert CampusClient.needsHstcWeb(1,failure);
+            assert !CampusClient.needsHstcWeb(2,failure);
+            assert !CampusClient.needsHstcWeb(1,new Feedback.PageFailure(Feedback.PageFailure.DIRECT,403));
+            assert !CampusClient.needsHstcWeb(1,new Feedback.PageFailure(Feedback.PageFailure.ACADEMIC,412));
+        }
         CampusClient client=new CampusClient(0,Base64.getEncoder()::encodeToString);
         client.login("sample","sample");
         String main=client.fetchMainNew();

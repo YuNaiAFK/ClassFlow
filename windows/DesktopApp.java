@@ -363,7 +363,7 @@ public class DesktopApp extends JFrame {
         report(null);
     }
     void report(Feedback.Log log){
-        String version="Windows 1.1.15";
+        String version="Windows 1.1.16";
         String link=log==null?Feedback.link(version):log.link(version);
         String notice=log==null?Feedback.NOTICE:log.preview(version)+Feedback.HELP;
         String[] choices={"写邮件",log==null?"复制邮箱":"复制日志","取消"};
@@ -499,7 +499,7 @@ public class DesktopApp extends JFrame {
         report.add(button("问题反馈",true,this::feedback),"East");
         JPanel middle=panel(new BorderLayout());middle.add(report,"North");page.add(middle);
         JPanel notes=panel(new GridLayout(0,1,5,8));pad(notes,20,0);
-        notes.add(text("课表通   /   Windows  1.1.15",16,ink));
+        notes.add(text("课表通   /   Windows  1.1.16",16,ink));
         notes.add(text("勾选记住登录后，密码由当前 Windows 用户加密保存。退出登录可清除。",14,muted));
         notes.add(text("最小化后仍可提醒，关闭窗口即退出。所有学校均支持上课提醒和降雨提醒。",14,muted));
         page.add(notes,"South");
@@ -638,6 +638,7 @@ public class DesktopApp extends JFrame {
             protected Void doInBackground()throws Exception{
                 CampusClient client=vpn?null:new CampusClient(index,Base64.getEncoder()::encodeToString);
                 WebResult web=null;
+                try{
                 if(vpn){
                     try{web=result=DesktopWeb.portal(index,partial?date:"",auto,home,vpnHome,firstSite||viaGateway);}
                     catch(IOException failure){
@@ -665,6 +666,18 @@ public class DesktopApp extends JFrame {
                     SwingUtilities.invokeLater(()->{status="请在华立教务窗口完成登录，验证后将自动同步。";draw();});
                     web=DesktopWeb.login(grades);
                 }finally{Arrays.fill(secret,'\0');}
+                    return applyResult(client,web);
+                }catch(Feedback.PageFailure failure){
+                    if(auto||web!=null||!CampusClient.needsHstcWeb(index,failure))throw failure;
+                    operation=Feedback.Operation.WEB;
+                    if(!different)encrypted=stored;
+                    SwingUtilities.invokeLater(()->{status="请在韩山师范学院教务窗口完成验证。";draw();});
+                    return applyResult(client,DesktopWeb.tables(index,CampusClient.HSTC_HOME,grades));
+                }
+            }
+            private Void applyResult(CampusClient client,WebResult web)throws Exception{
+                if(index==1&&web!=null&&!web.owner.isEmpty()&&!web.sameOwner(id))
+                    throw new IOException("请使用相同的教务账号登录");
                 operation=grades?Feedback.Operation.GRADES:partial?Feedback.Operation.WEEK:Feedback.Operation.SEMESTER;
                 if(grades&&!vpn){
                     scores=ScoreParser.parse(web==null?client.fetchScores(""):web.html);
@@ -681,7 +694,7 @@ public class DesktopApp extends JFrame {
                     page=ScheduleParser.parseKbHtml(raw);
                     courses=page.courses;
                     if(courses.isEmpty()&&(!partial||(web!=null&&!vpn)||page.rows.isEmpty()||raw.contains("item-box")))throw new IOException("未识别到课表");
-                    if(index==0&&!partial&&!"classflow:table".equals(mode)){
+                    if(!partial&&((index==0&&!"classflow:table".equals(mode))||(index==1&&web!=null))){
                         try{
                             List<Score> marks=web!=null?web.grades:ScoreParser.parse(client.fetchScores(""));
                             if(marks.stream().noneMatch(s->!s.name.isBlank()&&!s.score.isBlank()&&!s.score.matches("[-—]+")))
@@ -744,6 +757,7 @@ public class DesktopApp extends JFrame {
                     Feedback.Log log=Feedback.record(operation,cause);
                     String reason=cause instanceof IOException&&cause.getMessage()!=null&&cause.getMessage().matches("^[\\u4e00-\\u9fa5].{0,60}$")?cause.getMessage():"请检查网络和学校登录方式";
                     status=title+"失败："+reason+"。已保留本地数据。";
+                    if(auto&&CampusClient.needsHstcWeb(index,cause))status="请手动刷新完成韩山师范学院网页验证。已保留原课表。";
                     if(auto&&vpn&&!"本地保存失败".equals(reason))status="网页刷新失败，请手动刷新并确认登录。已保留原课表。";
                     if(log!=null){
                         if(auto)status+=" 可通过问题反馈发送匿名日志。";

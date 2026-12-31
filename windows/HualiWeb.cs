@@ -123,7 +123,7 @@ sealed class HualiWeb : Form {
                 vpn.UserInfo!=""||vpn.Query!=""||vpn.Fragment!=""))throw new ArgumentException();
             usedGateway=Console.ReadLine()=="first"&&vpn!=null;
         }
-        Text=site!=null?"课表通 · "+site.Authority:Tables?"课表通 · 乘方教务":Portal?(school==3?"东北石油大学":"合肥职业技术学院")+" · WebVPN":Hanshan?"智慧韩园 · 韩山师范学院统一身份认证":"课表通  ·  华立教务  |  www.hltz.net";
+        Text=site!=null?"课表通 · "+site.Authority:route=="hstc"?"课表通 · 韩山师范学院教务":Tables?"课表通 · 乘方教务":Portal?(school==3?"东北石油大学":"合肥职业技术学院")+" · WebVPN":Hanshan?"智慧韩园 · 韩山师范学院统一身份认证":"课表通  ·  华立教务  |  www.hltz.net";
         Font=new Font("Microsoft YaHei UI",10);
         StartPosition=FormStartPosition.CenterScreen; Width=1080;Height=760;
         MinimumSize=new Size(760,480);
@@ -188,7 +188,7 @@ sealed class HualiWeb : Form {
                 pageError=0;
                 if(resume.Enabled&&GatewayPage(web.Source)){hint.Text="完成 WebVPN 认证后若未跳转，请点击「进入教务」。";scan.Start();return;}
                 if(!Portal&&!Hanshan&&resume.Enabled){hint.Text="请完成华立教务登录，验证后将自动同步。";scan.Start();return;}
-                if(Portal&&resume.Enabled){hint.Text=task=="week"?"确认登录后仅刷新选中周，不更新成绩。":Partial?"请打开另一项或保存已读取项":Tables?"请登录并打开学期课表或成绩查询":Guide;scan.Start();return;}
+                if(Portal&&resume.Enabled){hint.Text=task=="week"?"确认登录后仅刷新选中周，不更新成绩。":Partial?"请打开另一项或保存已读取项":route=="hstc"?"请用同一账号完成校方验证，登录后自动读取。":Tables?"请登录并打开学期课表或成绩查询":Guide;scan.Start();return;}
                 hint.Text=resume.Enabled?Hanshan?"请用微信或智慧韩园 App 扫码。认证后可尝试打开教务系统，不会自动同步。":"请确认已用同一账号完成校方登录和验证码，再点击继续。":"页面加载失败，请检查网络后重新加载。";
             };
             core.NewWindowRequested+=(s,e)=>{e.Handled=true;if(parked)return;if(Trusted(e.Uri))core.Navigate(e.Uri);else Block(e.Uri);};

@@ -9,7 +9,7 @@ class FeedbackTest {
         return decoded.substring(prefix.length()).replace("\r\n","\n");
     }
     public static void main(String[] args)throws Exception{
-        for(String version:new String[]{"Android 4.2.24","Windows 1.1.15"}){
+        for(String version:new String[]{"Android 4.2.25","Windows 1.1.16"}){
             String sensitive="张三 123456 password token https://private/?cookie=abc";
             int[] exits={14001,15002,15003,16004,17005,18006,16007,16008,16009,16010,16011,16012,16403,15503,16999,-1};
             String[] labels={"01 组件启动 · 内置浏览器启动失败","02 WebVPN · 跨站跳转被拦截","03 WebVPN · 域名解析失败",

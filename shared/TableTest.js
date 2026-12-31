@@ -24,7 +24,7 @@ async function check(school,task,tables,calendar="第一周：2026-09-07"){
     return window.__classflowResult.value;
 }
 async function huali(school,aggregate,proxy=false){
-    const location=new URL(proxy?"https://webvpn.example.edu.cn/https/route/jsxsd/framework/xsMainV.htmlx":"https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx");
+    const location=new URL(school===1?"https://jwgl.hstc.edu.cn/jsxsd/framework/xsMainV.htmlx":proxy?"https://webvpn.example.edu.cn/https/route/jsxsd/framework/xsMainV.htmlx":"https://www.hltz.net/hlzy_jsxsd/framework/xsMainV.htmlx");
     const window={},calls=[];
     const document={URL:location.href,body:{innerText:""},querySelector:()=>null,querySelectorAll:()=>[]};
     const terms=["2026-2027-1","2025-2026-2","2025-2026-1","2024-2025-2"];
@@ -53,7 +53,7 @@ async function huali(school,aggregate,proxy=false){
         return {url:url.href,ok:true,text:async()=>text};
     };
     const run=vm.runInNewContext(source,{location,document,URL,window,fetch,DOMParser});
-    assert(run("all",school,false,location.origin));
+    assert(run("all",school,school===1,location.origin));
     await new Promise(done=>setImmediate(done));
     const result=decodeURIComponent(window.__classflowResult.value);
     assert.match(result,/^ok:.*item-box.*dataList/);
@@ -62,11 +62,11 @@ async function huali(school,aggregate,proxy=false){
 }
 (async()=>{
     for(const aggregate of [true,false])await huali(5,aggregate,true);
-    for(const id of [0,5])for(const aggregate of [true,false])await huali(id,aggregate);
+    for(const id of [0,1,5])for(const aggregate of [true,false])await huali(id,aggregate);
     for(const id of [0,1,2,3,4,5]){
         for(const t of [list,grid]){
             const out=await check(id,"all",[t,scores]);
-            assert.match(out,id<3?/^ok:classflow/:/^cf:classflow/);
+            assert.match(out,id<3&&id!==1?/^ok:classflow/:/^cf:classflow/);
             assert(decodeURIComponent(out).includes("第1,3,5,7,9,11,13,15周"));
             assert(decodeURIComponent(out).includes(">第16周</option>"));
             if(id===4&&process.argv[2])fs.writeFileSync(process.argv[2],"ok:"+out.slice(3));

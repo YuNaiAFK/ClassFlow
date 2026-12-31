@@ -129,7 +129,7 @@
     const huali=location.origin==="https://www.hltz.net" && location.pathname.startsWith("/hlzy_jsxsd/");
     const preset=huali&&school===0&&!tableLogin;
     const custom=school===5;
-    const vpn = custom || school===3 || school===4;
+    const vpn = custom || school===3 || school===4 || (school===1 && tableLogin && task!=="grades");
     const direct=tableLogin||school===1||school===2;
     const suffix = school===3 ? ".nepu.edu.cn" : ".htc.edu.cn";
     if (custom ? location.protocol!=="https:" || location.origin!==site : direct ? location.protocol!=="https:" || !(school===0?location.hostname==="www.hltz.net":school===1?location.hostname.endsWith(".hstc.edu.cn"):
@@ -193,7 +193,8 @@
         }
         docs.forEach(identify);
         if(owners.size>1){window.__classflowResult={value:"identity"};return true;}
-        const detected=huali&&!direct?null:readTables(docs);
+        const hstcJsxsd=school===1&&docs.some(d=>/\/(?:\w+_)?jsxsd\/|\/framework\/xsMainV/i.test(d.URL||""));
+        const detected=(huali&&!direct)||hstcJsxsd?null:readTables(docs);
         if(detected){
             window.__classflowTablePortal=true;
             const links=[];
@@ -233,7 +234,7 @@
             })().then(v=>state.value=tagged(v),()=>state.value="tables");
             return true;
         }
-        if(direct)return false;
+        if(direct&&school!==1)return false;
         let path, link;
         root=null;
         for(const doc of docs){
@@ -371,7 +372,7 @@
     }
     async function run(task) {
         if (task === "grades") {
-            if((huali||vpn)&&typeof DOMParser!=="undefined")return "ok:|"+await allTermGrades();
+            if((huali||vpn||school===1)&&typeof DOMParser!=="undefined")return "ok:|"+await allTermGrades();
             await load("kscj/cjcx_frm");
             const html = await load("kscj/cjcx_list","kksj=&kcxz=&kcmc=&xsfs=all");
             const tables = html.match(/<table\b[^>]*>[\s\S]*?<\/table>/gi) || [];
