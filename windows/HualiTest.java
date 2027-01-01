@@ -76,11 +76,13 @@ class HualiTest {
         String header="<table id='dataList'><tr><th>开课学期</th><th>课程名称</th><th>成绩</th></tr>";
         String recent=header+"<tr><td>2025-2026-2</td><td>A</td><td>92</td></tr><tr><td>2025-2026-1</td><td>B</td><td>88</td></tr></table>";
         String all=CampusClient.completeScores(terms,recent,term->{
+            if(term.equals("2025-2026-2"))return header+"<tr><td></td><td>A</td><td>92</td></tr><tr><td></td><td>D</td><td>83</td></tr></table>";
+            if(term.equals("2025-2026-1"))return header+"<tr><td></td><td>B</td><td>88</td></tr></table>";
             assert term.equals("2024-2025-2");
             return header+"<tr><td></td><td>C</td><td>77</td></tr></table>";
         });
         var expanded=ScoreParser.parse(all);
-        assert expanded.size()==3&&expanded.getLast().term.equals("2024-2025-2");
+        assert expanded.size()==4&&expanded.stream().anyMatch(s->s.name.equals("D"))&&expanded.getLast().term.equals("2024-2025-2");
         try{CampusClient.completeScores(terms,recent,t->recent);throw new AssertionError();}
         catch(IOException expected){}
         WebResult marked=new WebResult(data+"|"+grades+"#TEST0001","both");

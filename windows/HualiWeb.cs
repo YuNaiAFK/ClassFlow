@@ -36,7 +36,7 @@ sealed class HualiWeb : Form {
     }
     bool Portal {get{return Tables||school!=0;}}
     Uri site,vpn;
-    bool entered,usedGateway;
+    bool entered,usedGateway,resumedVpn;
     readonly Button routeButton=new Button();
     static bool Same(Uri a,Uri b){return b!=null&&a.GetLeftPart(UriPartial.Authority)==b.GetLeftPart(UriPartial.Authority);}
     static bool CampusGateway(Uri u,Uri entry){
@@ -57,7 +57,7 @@ sealed class HualiWeb : Form {
     int pageError,phase=2;
     ulong navigation;
     int Phase(Uri u){
-        if(System.Text.RegularExpressions.Regex.IsMatch(u.Host,@"^(sso|cas|auth|authserver|ids|idp)\."))return 3;
+        if(System.Text.RegularExpressions.Regex.IsMatch(u.Host,@"^(sso|cas|hscas|auth|authserver|ids|idp)\."))return 3;
         if(GatewayPage(u)||(site==null&&(school>=3||school==1)&&System.Text.RegularExpressions.Regex.IsMatch(u.Host,@"^(webvpn|vpn)[0-9]*\.")))return 1;
         return 2;
     }
@@ -93,13 +93,13 @@ sealed class HualiWeb : Form {
     bool Hanshan {get{return task=="hstc";}}
     string StartUrl {get{return site!=null?site.AbsoluteUri:school==1?"https://hscas.hstc.edu.cn/cas/login":route=="lan"?"https://10.10.0.122/jsxsd":route=="dh"?"https://jwc.gzdhxy.com/":school==3?"https://jwgl.webvpn.nepu.edu.cn/":school==4?"https://hfzy.vpn.htc.edu.cn:10443/https/webvpn3fcd2ad6ffa12167dd64a6226077d35a/rod_hz_home/index":Hanshan?"https://hscas.hstc.edu.cn/cas/login":Home;}}
     const string Academic="https://jwgl.hstc.edu.cn/", HstcVpn="https://webvpn.hstc.edu.cn/";
-    void HstcDenied(int reason){
+    void HstcFailure(int reason){
         scan.Stop();generation++;resume.Enabled=false;
-        if(!usedGateway&&web.Source.Host=="jwgl.hstc.edu.cn"){
+        if(!usedGateway&&new Uri(web.CoreWebView2.Source).Host=="jwgl.hstc.edu.cn"){
             usedGateway=true;web.CoreWebView2.Navigate(HstcVpn);return;
         }
         pageError=14000+phase*1000+reason;
-        hint.Text="校方拒绝访问，请确认网络及校方授权后重试。已保留本地数据。";
+        hint.Text=reason==13||reason==403||reason==412?"校方拒绝访问，请确认网络及校方授权后重试。已保留本地数据。":"连接失败，请检查网络后重新加载。";
     }
     bool Trusted(string url){
         Uri u;
@@ -153,7 +153,15 @@ sealed class HualiWeb : Form {
         resume.Enabled=false;if(Hanshan)resume.Click+=(s,e)=>web.CoreWebView2.Navigate("https://jwgl.hstc.edu.cn/");
         else resume.Click+=Continue;
         var reload=new Button{Text="重新加载",Dock=DockStyle.Right,Width=100,FlatStyle=FlatStyle.Flat};
-        reload.Click+=(s,e)=>{if(web.CoreWebView2!=null)web.CoreWebView2.Navigate(StartUrl);};
+        reload.Click+=(s,e)=>{
+            if(web.CoreWebView2==null)return;
+            if(school==1){
+                scan.Stop();generation++;entered=usedGateway=resumedVpn=false;
+                coursePart=scorePart=marker="";
+                resume.Text=task=="week"?"刷新选中周":"同步课表和成绩";
+            }
+            web.CoreWebView2.Navigate(StartUrl);
+        };
         bar.Controls.Add(hint);bar.Controls.Add(routeButton);bar.Controls.Add(reload);bar.Controls.Add(resume);
         web.Dock=DockStyle.Fill;Controls.Add(web);Controls.Add(bar);
         if(HiddenTask){
@@ -204,7 +212,9 @@ sealed class HualiWeb : Form {
                 resume.Enabled=e.IsSuccess&&Trusted(core.Source)&&e.HttpStatusCode<400;
                 if(!resume.Enabled){
                     int reason=e.HttpStatusCode>=400&&e.HttpStatusCode<=599?e.HttpStatusCode:Category(e.WebErrorStatus);
-                    if(school==1&&(reason==403||reason==412)){HstcDenied(reason);return;}
+                    if(school==1&&(reason==403||reason==412||reason==3||reason==4||reason==6||reason==7||reason==8)){
+                        HstcFailure(reason);return;
+                    }
                     pageError=14000+phase*1000+reason;
                     if(vpn!=null&&!usedGateway){EnterVpn();return;}
                     hint.Text="页面加载失败，请检查网络后重新加载。";return;
@@ -236,9 +246,12 @@ sealed class HualiWeb : Form {
             var current=new Uri(web.CoreWebView2.Source);
             bool gateway=!entered&&GatewayPage(current);
             string origin=site==null?"null":"'"+current.GetLeftPart(UriPartial.Authority)+"'";
-            string outcome=await web.ExecuteScriptAsync(js+"('"+(request??task)+"',"+school+","+(Tables?"true":"false")+","+origin+","+(gateway?"true":"false")+")");
+            string outcome=await web.ExecuteScriptAsync(js+"('"+(request??task)+"',"+school+","+(Tables?"true":"false")+","+origin+","+(gateway?"true":"false")+","+(entered||usedGateway?"true":"false")+")");
             if(IsDisposed||serial!=generation)return;
-            if(school==1&&outcome=="\"denied\""){HstcDenied(10);return;}
+            if(school==1&&outcome=="\"denied\""){HstcFailure(13);return;}
+            if(school==1&&outcome=="\"academic\""&&usedGateway&&!resumedVpn){
+                resumedVpn=true;web.CoreWebView2.Navigate(HstcVpn);return;
+            }
             if(school==1&&outcome=="\"academic\""&&!entered&&!usedGateway){
                 entered=true;web.CoreWebView2.Navigate(Academic);return;
             }

@@ -18,7 +18,7 @@ final class HualiWeb {
     private final String task;
     private int school;
     private String tableHome,site,vpnHome="";
-    private boolean entered,usedGateway;
+    private boolean entered,usedGateway,resumedVpn;
     private boolean preferGateway;
     private boolean gatewayPage(String url){
         if(site==null||url==null||!trusted(url))return false;
@@ -40,11 +40,19 @@ final class HualiWeb {
         return PageFailure.ACADEMIC;
     }
     private static final String VPN="https://webvpn.hstc.edu.cn/";
-    private void hstcDenied(String url,int status){
-        generation++;resume.setEnabled(false);
-        if(!usedGateway&&"jwgl.hstc.edu.cn".equals(Uri.parse(url).getHost())){
-            usedGateway=true;web.loadUrl(VPN);return;
+    private boolean hstcFallback(String url,int reason){
+        if(school!=1||usedGateway||!trusted(url)||!"jwgl.hstc.edu.cn".equals(Uri.parse(url).getHost()))return false;
+        switch(reason){
+            case PageFailure.DNS:case PageFailure.CONNECT:case PageFailure.TIMEOUT:
+            case PageFailure.LOST:case PageFailure.REDIRECT:case PageFailure.DENIED:case 403:case 412:
+                generation++;resume.setEnabled(false);
+                usedGateway=true;web.loadUrl(VPN);return true;
+            default:return false;
         }
+    }
+    private void hstcDenied(String url,int status){
+        if(hstcFallback(url,status))return;
+        generation++;resume.setEnabled(false);
         problem(status);
         info.setText("校方拒绝访问，请确认网络及校方授权后重试。已保留本地数据。");
     }
@@ -187,7 +195,12 @@ final class HualiWeb {
         bar.setPadding(pad,pad,pad,pad);root.addView(bar);
         cancel.setOnClickListener(v->close());reload.setOnClickListener(v->{
             if(school==1){
-                if(usedGateway){web.loadUrl(VPN);return;}
+                if(usedGateway||failure!=null){
+                    generation++;entered=usedGateway=resumedVpn=false;
+                    coursePart=scorePart=marker="";
+                    resume.setText(task.equals("all")?"同步课表和成绩":"刷新选中周");
+                    web.loadUrl(home());return;
+                }
                 if(stage==PageFailure.AUTH){entered=true;web.loadUrl(CampusClient.HSTC_HOME);}
                 else{usedGateway=true;web.loadUrl(VPN);}
             }else if(site!=null&&gatewayPage(web.getUrl()))enterSite();
@@ -223,7 +236,7 @@ final class HualiWeb {
                     usedGateway|="webvpn.hstc.edu.cn".equals(host);
                     entered|="jwgl.hstc.edu.cn".equals(host);
                     title.setText("韩山师范学院 · "+host);
-                    reload.setText(usedGateway?"VPN":stage==PageFailure.AUTH?"教务":"VPN");
+                    reload.setText(usedGateway?"重载":stage==PageFailure.AUTH?"教务":"VPN");
                     info.setText(usedGateway?"请完成校方验证，在 WebVPN 中打开教务系统。":stage==PageFailure.AUTH?
                         "请登录智慧韩园，认证成功后若未跳转，请点「教务」。":task.equals("all")?"登录后自动同步课表和各学期成绩。":"仅刷新选中周。");
                     return;
@@ -240,7 +253,7 @@ final class HualiWeb {
                 info.setText(partial()?"请打开另一项，或保存已读取的数据":school==1&&tableHome!=null?"请用同一账号在韩山师范学院完成验证，登录后自动读取。":tableHome!=null?"请登录乘方并打开学期课表或成绩查询":CampusClient.isWeb(school)&&!task.equals("all")?"确认登录后仅刷新选中周，不更新成绩。":site!=null?"请在校方网站登录后打开课表和成绩页":portal()?CampusClient.WEBVPN_HINT:hanshan()?"可用微信或智慧韩园 App 扫码，也可选账号或短信登录。验证后可尝试打开教务系统。":"请用同一账号完成校方登录，验证后将自动同步。");
             }
             @Override public void onPageFinished(WebView v,String url){
-                if(failure!=null)return;
+                if(failure!=null||!url.equals(v.getUrl()))return;
                 resume.setEnabled(trusted(url));
                 if(huali&&trusted(url))v.evaluateJavascript("(function(){let m=document.querySelector('meta[name=viewport]')||document.head.appendChild(document.createElement('meta'));m.name='viewport';m.content='width=1440,user-scalable=yes,maximum-scale=5';})()",null);
                 if((portal()||preset())&&trusted(url))scan(generation);
@@ -261,7 +274,10 @@ final class HualiWeb {
                 if(r.isForMainFrame()&&!usedGateway&&!vpnHome.isEmpty()){
                     usedGateway=true;v.loadUrl(vpnHome);return;
                 }
-                if(r.isForMainFrame())problem(category(e.getErrorCode()));
+                if(r.isForMainFrame()){
+                    int reason=category(e.getErrorCode());
+                    if(!hstcFallback(r.getUrl().toString(),reason))problem(reason);
+                }
             }
         });
         dialog.setContentView(root);
@@ -283,9 +299,12 @@ final class HualiWeb {
         String url=web.getUrl();
         String origin=site==null?"null":org.json.JSONObject.quote(CampusClient.origin(url));
         boolean gateway=!entered&&gatewayPage(url);
-        web.evaluateJavascript(script+"('"+task+"',"+school+","+(tableHome!=null)+","+origin+","+gateway+")",r->{
+        web.evaluateJavascript(script+"('"+task+"',"+school+","+(tableHome!=null)+","+origin+","+gateway+","+(entered||usedGateway)+")",r->{
             if(done||ticket!=generation)return;
-            if(school==1&&"\"denied\"".equals(r)){hstcDenied(url,PageFailure.RESPONSE);return;}
+            if(school==1&&"\"denied\"".equals(r)){hstcDenied(url,PageFailure.DENIED);return;}
+            if(school==1&&"\"academic\"".equals(r)&&usedGateway&&!resumedVpn){
+                resumedVpn=true;web.loadUrl(VPN);return;
+            }
             if(school==1&&"\"academic\"".equals(r)&&!entered&&!usedGateway){
                 entered=true;web.loadUrl(CampusClient.HSTC_HOME);return;
             }
@@ -341,7 +360,7 @@ final class HualiWeb {
                 UpdateCheck.failure(dialog.getOwnerActivity(),Feedback.Operation.WEB,failure);
             if(web!=null){
                 if(web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);
-                boolean abandoned=site!=null&&data==null&&!AccountPanel.signedIn(Schools.prefs(web.getContext()));
+                boolean abandoned=CampusClient.isWeb(school)&&data==null&&!AccountPanel.signedIn(Schools.prefs(web.getContext()));
                 web.destroy();
                 if(!CampusClient.isWeb(school)||abandoned)Schools.clearWebSession();
                 else CookieManager.getInstance().flush();

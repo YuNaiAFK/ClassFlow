@@ -1,7 +1,7 @@
 // WebVPN: observe same-origin academic pages after user authentication.
 // Huali: read the authenticated timetable before opening the grades module.
 // Use the browser's own session, never pass cookies or form values to native code.
-(function(task, school, tableLogin, site, gateway) {
+(function(task, school, tableLogin, site, gateway, routed) {
     // Chengfang: use rendered academic tables, not guessed API paths.
     // Only transport mapped academic fields, never the source document.
     function readTables(docs){
@@ -195,7 +195,17 @@
             const text=(document.body?.innerText||"").trim();
             if(/^(?:(?:403|412)\s*[-:]?\s*)?(?:Forbidden\b|Access Denied\b|禁止访问|拒绝访问|访问被拒绝)/i.test(text))return "denied";
             if(location.hostname==="hscas.hstc.edu.cn"){
-                return /登录成功|认证成功|已成功登录|已经登录|已登录|Log In Successful|successfully logged/i.test(text)?"academic":false;
+                // Let the native client decide whether it has already entered this route.
+                const signed=/登录成功|认证成功|已成功登录|已经登录|已登录|安全退出|退出登录|注销登录|Log In Successful|successfully logged/i.test(text);
+                if(!signed||/未登录|登录失败|认证失败|请重新登录|登录已过期/.test(text))return false;
+                const links=Array.from(document.querySelectorAll("a[href]"));
+                const target=links.find(a=>/^(教务系统|教务管理系统|教学管理系统|本科教务系统|教务系统（学生端）)$/.test(a.textContent.trim())
+                    &&a.origin==="https://jwgl.hstc.edu.cn"&&!a.username&&!a.password);
+                if(target&&!routed&&!window.__classflowAcademic){
+                    window.__classflowAcademic=true;
+                    location.assign(target.href);return false;
+                }
+                return "academic";
             }
         }
         docs.forEach(identify);
@@ -289,7 +299,7 @@
     // Retry only idempotent academic reads, once. Never replay a login,
     // an authorization rejection, or a rate-limited request.
     function failureCode(e){
-        return Number.isInteger(e)&&((e>=400&&e<=599)||[4,6,7,10,12].includes(e))?e:0;
+        return Number.isInteger(e)&&((e>=400&&e<=599)||[4,6,7,10,12,14].includes(e))?e:0;
     }
     function report(part,e,payload="||"){
         const code=failureCode(e);
@@ -359,23 +369,22 @@
                 rows.push([name,field("课程性质","课程属性"),field("学分"),score,field("考试性质","考核方式"),semester,field("绩点","课程绩点")]);
             }
         };
-        // A school may cap the aggregate response at the two newest terms.
-        // Supplement only missing terms, including terms with no published marks.
+        // The aggregate may end halfway through a term. Keep labelled historical
+        // rows, then reconcile every listed term, including those already present.
         try{await query("");}catch(err){
             if(!terms.length||failureCode(err))throw err;
             rows.length=0;
         }
         if(terms.length&&rows.some(row=>!row[5]))rows.length=0;
-        const covered=new Set(rows.map(row=>row[5]));
-        const missing=terms.filter(term=>!covered.has(term));
-        for(let i=0;i<missing.length;i++){
+        for(let i=0;i<terms.length;i++){
             progress.stage="terms";
-            progress.count=(i+1)+"/"+missing.length;
-            await query(missing[i]);
+            progress.count=(i+1)+"/"+terms.length;
+            await query(terms[i]);
         }
+        const unique=new Map(rows.map(row=>[JSON.stringify(row),row]));
         if(!rows.length)throw Error();
         const escape=v=>v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-        return encodeURIComponent("<table id='dataList'>"+[["课程名称","课程性质","学分","成绩","考试类型","学期","绩点"],...rows]
+        return encodeURIComponent("<table id='dataList'>"+[["课程名称","课程性质","学分","成绩","考试类型","学期","绩点"],...unique.values()]
             .map(row=>"<tr><td>"+row.map(escape).join("</td><td>")+"</td></tr>").join("")+"</table>");
     }
     async function run(task) {
@@ -409,8 +418,8 @@
         }
         let schedule="",grades="",scheduleError,gradeError;
         if(root){
-            try{schedule=await run("all");}catch(e){scheduleError=e;}
-            try{grades=(await run("grades")).slice(4);}catch(e){gradeError=e;}
+            try{schedule=await run("all");}catch(e){scheduleError=failureCode(e)||14;}
+            try{grades=(await run("grades")).slice(4);}catch(e){gradeError=failureCode(e)||14;}
         }
         if(!grades&&!root&&!huali&&gradeTable)grades=encodeURIComponent(gradeTable.outerHTML);
         if(!schedule&&!grades){
@@ -424,6 +433,6 @@
         return (schedule||"ok:|")+"|"+grades;
     }
     (vpn||(preset&&task==="all")?combined():run(task)).then(value=>state.value=tagged(value),
-        err=>state.value=report(task==="grades"?"G":"S",err));
+        err=>state.value=report(task==="grades"?"G":"S",failureCode(err)||14));
     return true;
 })

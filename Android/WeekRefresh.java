@@ -110,6 +110,11 @@ public final class WeekRefresh implements Application.ActivityLifecycleCallbacks
                         if(ticket!=generation||a.isDestroyed())return;
                         List<Course> merged;
                         try{merged=WeekData.merge(db.loadCourses(),incoming,week,weeks.size());}
+                        catch(WeekData.EmptyWeek e){
+                            if(manual)UpdateCheck.failure(a,Feedback.Operation.WEEK,e);
+                            else Feedback.record(Feedback.Operation.WEEK,e);
+                            notice(manual,e.getMessage()+"，已保留原课表");return;
+                        }
                         catch(IllegalArgumentException e){UpdateCheck.failure(a,Feedback.Operation.WEEK,e);notice(manual,"周次不匹配，保留原课表");return;}
                         if(vpn&&!web.owner.isEmpty()&&Schools.prefs(a).getString("webOwner","").isEmpty()){
                             android.content.SharedPreferences p=Schools.prefs(a);

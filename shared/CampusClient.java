@@ -288,15 +288,9 @@ public class CampusClient {
     static String completeScores(Set<String> options,String aggregate,ScoreQuery query)throws IOException{
         if(options==null||options.isEmpty())return aggregate;
         List<Score> rows=ScoreParser.parse(aggregate);
-        Set<String> missing=new LinkedHashSet<>(options);
-        boolean unlabelled=false;
-        for(Score row:rows){
-            if(row.term.isEmpty())unlabelled=true;
-            else if(!row.score.isEmpty()&&!row.score.matches("[-—]+"))missing.remove(row.term);
-        }
-        if(unlabelled){rows.clear();missing=new LinkedHashSet<>(options);}
-        if(missing.isEmpty())return aggregate;
-        for(String term:missing){
+        // An aggregate result can contain only the first few courses of a term.
+        rows.removeIf(row->row.term.isEmpty());
+        for(String term:options){
             String html=query.get(term);
             List<Score> more=ScoreParser.parse(html);
             if(more.isEmpty()&&!(html.contains("课程名称")&&html.contains("成绩"))
@@ -308,9 +302,12 @@ public class CampusClient {
             }
         }
         StringBuilder table=new StringBuilder("<table id='dataList'><tr><th>课程名称</th><th>课程性质</th><th>学分</th><th>成绩</th><th>考试类型</th><th>学期</th><th>绩点</th></tr>");
+        Set<List<String>> seen=new HashSet<>();
         for(Score row:rows){
+            List<String> fields=Arrays.asList(row.name,row.nature,row.credit,row.score,row.examType,row.term,row.gpa);
+            if(!seen.add(fields))continue;
             table.append("<tr>");
-            for(String cell:new String[]{row.name,row.nature,row.credit,row.score,row.examType,row.term,row.gpa})
+            for(String cell:fields)
                 table.append("<td>").append(org.jsoup.nodes.Entities.escape(cell)).append("</td>");
             table.append("</tr>");
         }

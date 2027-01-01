@@ -32,7 +32,7 @@ async function huali(school,aggregate,proxy=false){
         parseFromString(raw){
             if(raw==="form")return {querySelectorAll:()=>terms.map(value=>({value}))};
             const rows=[["开课学期","课程名称","成绩","学分","绩点"]];
-            for(const term of JSON.parse(raw))if(term!==terms[0])rows.push([term,"测试课","90","2","4"]);
+            for(const [term,name] of JSON.parse(raw))if(term!==terms[0])rows.push([term,name,"90","2","4"]);
             const grade={rows:rows.map(r=>({cells:r.map(textContent=>({textContent}))})),textContent:rows.join(),querySelector:()=>null};
             return {querySelectorAll:()=>[grade]};
         }
@@ -48,7 +48,7 @@ async function huali(school,aggregate,proxy=false){
         else{
             assert(path.endsWith("cjcx_list"));
             const term=new URLSearchParams(opts.body).get("kksj");calls.push(term);
-            text=JSON.stringify(term?[term]:aggregate?terms.slice(1,3):[]);
+            text=JSON.stringify(term?[[term,"甲课"],[term,"乙课"]]:aggregate?terms.slice(1,3).map(t=>[t,"甲课"]):[]);
         }
         return {url:url.href,ok:true,text:async()=>text};
     };
@@ -58,7 +58,8 @@ async function huali(school,aggregate,proxy=false){
     const result=decodeURIComponent(window.__classflowResult.value);
     assert.match(result,/^ok:.*item-box.*dataList/);
     for(const term of terms.slice(1))assert(result.includes(term));
-    assert.deepEqual(calls,aggregate?["",terms[0],terms[3]]:["",...terms]);
+    assert.deepEqual(calls,["",...terms]);
+    for(const name of ["甲课","乙课"])assert.equal(result.split(name).length-1,3);
 }
 (async()=>{
     function hstc(host,innerText,login=false){
@@ -67,9 +68,27 @@ async function huali(school,aggregate,proxy=false){
         const run=vm.runInNewContext(source,{location,document,URL,window:{}});
         return run("all",1,false,null);
     }
+    function checkCasLink(destination,routed,login,expected){
+        const location=new URL("https://hscas.hstc.edu.cn/cas/login");
+        const link=Object.assign(new URL(destination),{textContent:"教务系统"});
+        const document={URL:location.href,body:{innerText:"安全退出 我的应用"},
+            querySelector:()=>login?{}:null,querySelectorAll:q=>q==="a[href]"?[link]:[]};
+        const jumps=[];
+        location.assign=url=>jumps.push(url);
+        const run=vm.runInNewContext(source,{location,document,URL,window:{}});
+        run("all",1,false,null,false,routed);
+        assert.deepEqual(jumps,expected);
+    }
+    const academic="https://jwgl.hstc.edu.cn/jsxsd/";
+    checkCasLink(academic,false,false,[academic]);
+    checkCasLink(academic,true,false,[]);
+    checkCasLink(academic,false,true,[]);
+    checkCasLink("https://jwgl.hstc.edu.cn.example.org/",false,false,[]);
     assert.equal(hstc("hscas.hstc.edu.cn","登录成功"),"academic");
     assert.equal(hstc("hscas.hstc.edu.cn","账号登录",true),false);
     assert.equal(hstc("hscas.hstc.edu.cn","扫码登录"),false);
+    assert.equal(hstc("hscas.hstc.edu.cn","安全退出 我的应用 教务系统"),"academic");
+    assert.equal(hstc("hscas.hstc.edu.cn","登录已过期 安全退出"),false);
     assert.equal(hstc("jwgl.hstc.edu.cn","Forbidden\nYou don't have permission"),"denied");
     assert.equal(hstc("webvpn.hstc.edu.cn","403 Forbidden"),"denied");
     assert.equal(hstc("hscas.hstc.edu.cn.example.org","登录成功"),false);

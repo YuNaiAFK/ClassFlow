@@ -19,8 +19,15 @@ final class WeekData {
         out.startSection=c.startSection;out.endSection=c.endSection;out.dayOfWeek=c.dayOfWeek;out.weeks=c.weeks;
         return out;
     }
+    static final class EmptyWeek extends IllegalArgumentException {
+        EmptyWeek(){super("校方返回空课表，请核对后同步整学期");}
+    }
     static List<Course> merge(List<Course> old,List<Course> fresh,int week,int count){
         if(week<1 || week>count)throw new IllegalArgumentException();
+        // A timetable skeleton can be returned during maintenance. Only a
+        // full semester sync may remove the last local lesson of a week.
+        if(fresh.isEmpty())for(Course c:old)
+            if(ScheduleParser.weekIncluded(c.weeks,week))throw new EmptyWeek();
         Map<List<Object>,Course> incoming=new LinkedHashMap<>();
         for(Course c:fresh){
             if(ScheduleParser.weekIncluded(c.weeks,week))incoming.put(key(c),copy(c));

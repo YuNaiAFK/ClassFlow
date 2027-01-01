@@ -17,11 +17,11 @@ final class Feedback {
     static final class PageFailure extends java.io.IOException {
         static final int INIT=0, VPN=1, ACADEMIC=2, AUTH=3, DIRECT=4, SCHEDULE=5, GRADES=6;
         static final int UNKNOWN=0, START=1, BLOCK=2, DNS=3, TIMEOUT=4, TLS=5,
-            CONNECT=6, LOST=7, REDIRECT=8, PROXY=9, RESPONSE=10, SCHEME=11, AUTH_REQUIRED=12;
+            CONNECT=6, LOST=7, REDIRECT=8, PROXY=9, RESPONSE=10, SCHEME=11, AUTH_REQUIRED=12, DENIED=13, FORMAT=14;
         private static final String[] STAGES={"组件启动","WebVPN","教务页面","统一认证","教务直连","课表接口","成绩接口"};
         private static final String[] REASONS={"原因未识别","内置浏览器启动失败","跨站跳转被拦截","域名解析失败",
             "连接超时","证书或安全连接失败","无法建立连接","网络中断","网页跳转失败","代理认证失败",
-            "服务器响应异常","不支持的网址协议","需要身份验证"};
+            "服务器响应异常","不支持的网址协议","需要身份验证","校方拒绝访问","未识别到有效数据"};
         final String code;
         PageFailure(int stage,int reason){
             super(describe(stage,reason));
@@ -64,6 +64,7 @@ final class Feedback {
         if("已取消网页登录，保留原数据".equals(msg)||error instanceof java.util.concurrent.CancellationException)return null;
         String code;
         if(error instanceof PageFailure)code=((PageFailure)error).code;
+        else if(error instanceof WeekData.EmptyWeek)code="E15 单周课表为空，已保留原课表";
         else if("网页加载失败".equals(msg))code=new PageFailure(-1,0).code;
         else if(error instanceof java.net.SocketTimeoutException)code="E01 网络超时";
         else if(error instanceof javax.net.ssl.SSLException)code="E02 安全连接失败";

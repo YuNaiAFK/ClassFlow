@@ -23,7 +23,7 @@ public final class WebResult {
         // A fixed tag travels alongside successful data; never copy arbitrary
         // text from the web page into a diagnostic or log.
         if(data.startsWith("ok:!")){
-            if(data.length()<9||!data.substring(3,9).matches("![SG](00[467]|01[02]|[45][0-9]{2})!"))
+            if(data.length()<9||!data.substring(3,9).matches("![SG](00[467]|01[024]|[45][0-9]{2})!"))
                 throw new IOException("网页数据不完整");
             problem=new Feedback.PageFailure(data.charAt(4)=='S'?Feedback.PageFailure.SCHEDULE:Feedback.PageFailure.GRADES,
                     Integer.parseInt(data.substring(5,8)));

@@ -55,7 +55,10 @@ class WeekTest {
         throw new AssertionError("wrong week accepted");
     }catch(IllegalArgumentException expected){}
     assert data.stream().anyMatch(c->ScheduleParser.weekIncluded(c.weeks,3));
-    assert WeekData.merge(data,Collections.emptyList(),3,6).size()==2;
+    try{WeekData.merge(data,Collections.emptyList(),3,6);throw new AssertionError("erased a populated week");}
+    catch(WeekData.EmptyWeek expected){}
+    assert data.size()==3;
+    assert WeekData.merge(Arrays.asList(item("A","第1周")),Collections.emptyList(),3,6).size()==1;
     WeekInfo w=new WeekInfo();w.index=1;w.date="2026-12-28";
     SimpleDateFormat f=new SimpleDateFormat("yyyy-MM-dd");
     assert WeekData.target(Arrays.asList(w),-1,f.parse("2027-01-03"))==1;
